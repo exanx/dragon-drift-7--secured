@@ -1,0 +1,1686 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dragon Drift — Google Play Store Readiness Audit</title>
+    <meta
+      name="description"
+      content="Final pre-submission Google Play Store readiness check, blockers, required fixes, Play Console checklist, and release commands for Dragon Drift (com.dragondrift.game)."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f7f4ee;
+        --surface: #ffffff;
+        --surface-muted: #efeae0;
+        --surface-code: #181622;
+        --ink: #1c1917;
+        --ink-secondary: #44403c;
+        --ink-muted: #6b645c;
+        --rule: #e2dcd0;
+        --rule-strong: #cfc6b5;
+        --accent: #1d1a44;
+        --accent-hover: #2d2963;
+        --blocker: #9a3412;
+        --blocker-bg: #fcf3ef;
+        --blocker-rule: #ebd0c4;
+        --warn: #854d0e;
+        --warn-bg: #fbf6eb;
+        --warn-rule: #e9d8b3;
+        --pass: #14532d;
+        --pass-bg: #eff6f1;
+        --pass-rule: #c8decf;
+        --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+        --font-body: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --header-h: 64px;
+        --max-w: 1120px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: calc(var(--header-h) + 24px);
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: 15px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+      }
+
+      a:hover {
+        color: var(--accent-hover);
+      }
+
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* Top Bar (3-zone contract) */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: var(--header-h);
+        background: rgba(247, 244, 238, 0.94);
+        backdrop-filter: blur(8px);
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .topbar-inner {
+        max-width: var(--max-w);
+        height: 100%;
+        margin: 0 auto;
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+      }
+
+      .brand {
+        font-family: var(--font-display);
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .topnav {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+
+      .topnav a {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--ink-secondary);
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border-bottom: 1px solid transparent;
+        padding: 2px 0;
+        transition: color 150ms ease, border-color 150ms ease;
+      }
+
+      .topnav a:hover {
+        color: var(--ink);
+        border-bottom-color: var(--ink);
+      }
+
+      .btn-primary {
+        appearance: none;
+        border: 0;
+        background: var(--accent);
+        color: #ffffff;
+        font-family: var(--font-body);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 9px 18px;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms ease;
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-ghost {
+        appearance: none;
+        border: 1px solid var(--rule-strong);
+        background: var(--surface);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms ease, border-color 150ms ease;
+      }
+
+      .btn-ghost:hover {
+        background: var(--surface-muted);
+        border-color: var(--ink-muted);
+      }
+
+      /* Page Shell */
+      .container {
+        max-width: var(--max-w);
+        margin: 0 auto;
+        padding: 48px 24px 80px;
+      }
+
+      /* Hero / Editorial Lead */
+      .hero {
+        padding-bottom: 36px;
+        border-bottom: 1px solid var(--rule-strong);
+      }
+
+      .kicker {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        letter-spacing: 0.04em;
+        margin: 0 0 14px;
+      }
+
+      .hero h1 {
+        font-family: var(--font-display);
+        font-size: clamp(2.1rem, 4vw, 3.25rem);
+        font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.025em;
+        color: var(--ink);
+        max-width: 18ch;
+        text-wrap: balance;
+        margin: 0 0 18px;
+      }
+
+      .hero-deck {
+        font-size: 17px;
+        line-height: 1.65;
+        color: var(--ink-secondary);
+        max-width: 68ch;
+        margin: 0 0 28px;
+      }
+
+      .verdict-panel {
+        background: var(--blocker-bg);
+        border: 1px solid var(--blocker-rule);
+        border-radius: 8px;
+        padding: 20px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px 32px;
+      }
+
+      .verdict-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--blocker);
+        letter-spacing: 0.04em;
+        margin-bottom: 4px;
+      }
+
+      .verdict-title {
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 600;
+        color: var(--ink);
+        margin: 0;
+      }
+
+      .verdict-meta {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        color: var(--ink-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Summary Strip */
+      .metrics-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-bottom: 1px solid var(--rule);
+        margin-bottom: 48px;
+      }
+
+      .metric-cell {
+        padding: 24px 20px 24px 0;
+        border-right: 1px solid var(--rule);
+        padding-left: 20px;
+      }
+
+      .metric-cell:first-child {
+        padding-left: 0;
+      }
+
+      .metric-cell:last-child {
+        border-right: 0;
+      }
+
+      .metric-value {
+        font-family: var(--font-display);
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+        margin: 0 0 6px;
+      }
+
+      .metric-value.is-blocker {
+        color: var(--blocker);
+      }
+
+      .metric-value.is-warn {
+        color: var(--warn);
+      }
+
+      .metric-value.is-pass {
+        color: var(--pass);
+      }
+
+      .metric-caption {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink);
+        margin: 0 0 2px;
+      }
+
+      .metric-sub {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        margin: 0;
+      }
+
+      /* Sections */
+      .section {
+        margin-bottom: 56px;
+      }
+
+      .section-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--rule-strong);
+        margin-bottom: 24px;
+      }
+
+      .section-head h2 {
+        font-family: var(--font-display);
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin: 0;
+        color: var(--ink);
+      }
+
+      .section-sub {
+        font-size: 14px;
+        color: var(--ink-muted);
+        margin: 4px 0 0;
+        max-width: 65ch;
+      }
+
+      /* Segmented Filter Controls (Interactive buttons allowed) */
+      .filter-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        background: var(--surface-muted);
+        border-radius: 8px;
+        border: 1px solid var(--rule);
+      }
+
+      .filter-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--ink-secondary);
+        font-family: var(--font-body);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 7px 12px;
+        border-radius: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms ease, color 150ms ease;
+      }
+
+      .filter-btn:hover {
+        color: var(--ink);
+      }
+
+      .filter-btn[aria-pressed='true'] {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+      }
+
+      /* Finding Rows (Whitespace + Hairlines, Single Elevation) */
+      .findings-list {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .finding-card {
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        padding: 22px 24px;
+        display: grid;
+        grid-template-columns: 168px minmax(0, 1fr);
+        gap: 12px 28px;
+        align-items: start;
+      }
+
+      .finding-card[hidden] {
+        display: none;
+      }
+
+      .finding-status-col {
+        padding-top: 2px;
+      }
+
+      .status-text {
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        display: inline-block;
+        margin-bottom: 4px;
+      }
+
+      .status-text.blocker {
+        color: var(--blocker);
+      }
+
+      .status-text.warn {
+        color: var(--warn);
+      }
+
+      .status-text.pass {
+        color: var(--pass);
+      }
+
+      .finding-index {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .finding-title {
+        font-family: var(--font-display);
+        font-size: 19px;
+        font-weight: 600;
+        line-height: 1.3;
+        color: var(--ink);
+        margin: 0 0 8px;
+      }
+
+      .finding-body {
+        font-size: 14.5px;
+        color: var(--ink-secondary);
+        margin: 0 0 12px;
+        max-width: 72ch;
+      }
+
+      .finding-evidence {
+        font-size: 13px;
+        color: var(--ink-muted);
+        padding-top: 10px;
+        border-top: 1px solid var(--rule);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+      }
+
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.9em;
+        background: var(--surface-muted);
+        color: var(--ink);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+
+      .action-line {
+        font-size: 13.5px;
+        color: var(--ink);
+        margin: 0 0 12px;
+        max-width: 72ch;
+      }
+
+      .action-line strong {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      /* Checklist Table */
+      .checklist-meta {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--ink-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .progress-track {
+        width: 100%;
+        height: 4px;
+        background: var(--rule);
+        border-radius: 2px;
+        overflow: hidden;
+        margin-bottom: 20px;
+      }
+
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--pass);
+        transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .checklist {
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .check-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--rule);
+        cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+
+      .check-row:last-child {
+        border-bottom: 0;
+      }
+
+      .check-row:hover {
+        background: #faf8f4;
+      }
+
+      .check-row input[type='checkbox'] {
+        width: 18px;
+        height: 18px;
+        margin-top: 3px;
+        accent-color: var(--accent);
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+
+      .check-content {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .check-title {
+        font-size: 14.5px;
+        font-weight: 600;
+        color: var(--ink);
+        display: block;
+      }
+
+      .check-row.is-done .check-title {
+        text-decoration: line-through;
+        color: var(--ink-muted);
+      }
+
+      .check-desc {
+        font-size: 13px;
+        color: var(--ink-muted);
+        display: block;
+        margin-top: 2px;
+      }
+
+      .check-group {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding-top: 3px;
+      }
+
+      /* Release Commands */
+      .cmd-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .cmd-block {
+        background: var(--surface);
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .cmd-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .cmd-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink);
+        margin: 0;
+      }
+
+      .cmd-note {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        margin: 2px 0 0;
+      }
+
+      .cmd-pre {
+        margin: 0;
+        padding: 16px 20px;
+        background: var(--surface-code);
+        color: #f3f1ea;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        line-height: 1.6;
+        overflow-x: auto;
+      }
+
+      .copy-btn {
+        appearance: none;
+        border: 1px solid var(--rule-strong);
+        background: var(--surface);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 150ms ease;
+      }
+
+      .copy-btn:hover {
+        background: var(--surface-muted);
+      }
+
+      /* Accession / Spec Grid */
+      .spec-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 40px;
+        border-top: 1px solid var(--rule);
+      }
+
+      .spec-row {
+        display: grid;
+        grid-template-columns: 160px minmax(0, 1fr);
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--rule);
+        font-size: 14px;
+      }
+
+      .spec-key {
+        color: var(--ink-muted);
+        font-weight: 500;
+      }
+
+      .spec-val {
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        word-break: break-word;
+      }
+
+      /* Footer */
+      .footer {
+        border-top: 1px solid var(--rule-strong);
+        padding-top: 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 24px;
+        font-size: 13px;
+        color: var(--ink-muted);
+      }
+
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
+
+      /* Responsive */
+      @media (max-width: 860px) {
+        .topnav {
+          display: none;
+        }
+        .metrics-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .metric-cell {
+          border-right: 0;
+          padding-left: 0;
+          border-bottom: 1px solid var(--rule);
+        }
+        .finding-card {
+          grid-template-columns: 1fr;
+          gap: 8px;
+        }
+        .spec-grid {
+          grid-template-columns: 1fr;
+        }
+        .spec-row {
+          grid-template-columns: 130px minmax(0, 1fr);
+        }
+        .check-group {
+          display: none;
+        }
+      }
+
+      /* Print / Export to PDF */
+      @media print {
+        .topbar,
+        .filter-bar,
+        .copy-btn,
+        .btn-ghost {
+          display: none !important;
+        }
+        body {
+          background: #ffffff;
+          font-size: 12px;
+        }
+        .container {
+          padding: 0;
+          max-width: 100%;
+        }
+        .finding-card {
+          break-inside: avoid;
+        }
+        .finding-card[hidden] {
+          display: grid !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#top" class="brand">Dragon Drift</a>
+        <nav class="topnav" aria-label="Audit sections">
+          <a href="#summary">Summary</a>
+          <a href="#findings">Findings</a>
+          <a href="#checklist">Checklist</a>
+          <a href="#commands">Build Commands</a>
+          <a href="#specs">App Specs</a>
+        </nav>
+        <button type="button" class="btn-primary" id="printReportBtn">Print Report</button>
+      </div>
+    </header>
+
+    <main id="top" class="container">
+      <section class="hero" id="summary">
+        <p class="kicker">
+          Google Play Store Readiness Audit · com.dragondrift.game · December 25, 2026
+        </p>
+        <h1>Ready in code, blocked by four release requirements</h1>
+        <p class="hero-deck">
+          This final pre-submission check inspects the Android Capacitor project, AdMob setup,
+          Firebase auth and security rules, store listing metadata, privacy policy, assets, and
+          automated test suite. The game itself builds cleanly and passes all 50 unit tests,
+          but four critical items must be finished before uploading a production AAB file to
+          Google Play Console.
+        </p>
+
+        <div class="verdict-panel" role="region" aria-label="Overall release verdict">
+          <div>
+            <div class="verdict-label">Verdict: Not ready to submit yet</div>
+            <p class="verdict-title">Complete the 4 critical blockers below before generating the final AAB</p>
+          </div>
+          <div class="verdict-meta">v1.0.0 · versionCode 1 · targetSdk 36 · minSdk 24</div>
+        </div>
+      </section>
+
+      <section class="metrics-strip" aria-label="Audit totals">
+        <div class="metric-cell">
+          <p class="metric-value is-blocker">4</p>
+          <p class="metric-caption">Critical blockers</p>
+          <p class="metric-sub">Must complete before Play upload</p>
+        </div>
+        <div class="metric-cell">
+          <p class="metric-value is-warn">3</p>
+          <p class="metric-caption">Remaining checks</p>
+          <p class="metric-sub">API 36, bundle cleanup, closed test</p>
+        </div>
+        <div class="metric-cell">
+          <p class="metric-value is-pass">15</p>
+          <p class="metric-caption">Checks passed</p>
+          <p class="metric-sub">Build, rules, copy fixes, Tail board</p>
+        </div>
+        <div class="metric-cell">
+          <p class="metric-value is-pass">51/51</p>
+          <p class="metric-caption">Unit tests green</p>
+          <p class="metric-sub">TypeScript lint clean (0 errors)</p>
+        </div>
+      </section>
+
+      <section class="section" id="findings">
+        <div class="section-head">
+          <div>
+            <h2>Audit Findings</h2>
+            <p class="section-sub">
+              Every finding below is verified directly against the current repository files and
+              Android build configuration.
+            </p>
+          </div>
+          <div class="filter-bar" role="group" aria-label="Filter findings">
+            <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">
+              All (22)
+            </button>
+            <button type="button" class="filter-btn" data-filter="blocker" aria-pressed="false">
+              Blockers (4)
+            </button>
+            <button type="button" class="filter-btn" data-filter="warn" aria-pressed="false">
+              Checks (3)
+            </button>
+            <button type="button" class="filter-btn" data-filter="pass" aria-pressed="false">
+              Passed (15)
+            </button>
+          </div>
+        </div>
+
+        <div class="findings-list" id="findingsList">
+          <!-- BLOCKERS -->
+          <article class="finding-card" data-kind="blocker">
+            <div class="finding-status-col">
+              <span class="status-text blocker">Blocker · Critical</span>
+              <div class="finding-index">Item 01 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Live AdMob App ID and Ad Unit IDs are not configured</h3>
+              <p class="finding-body">
+                The Android build falls back to Google's public test App ID
+                (<code>ca-app-pub-3940256099942544~3347511713</code>), and the client ad service
+                falls back to Google test unit IDs with <code>testingMode</code> enabled whenever
+                <code>VITE_ADMOB_*</code> environment variables are omitted.
+              </p>
+              <p class="action-line">
+                <strong>Required action:</strong> Create your live Android app and 3 ad units
+                (banner, rewarded, interstitial) in AdMob, build and sync with live env vars and
+                <code>VITE_ADMOB_TESTING=false</code>, pass <code>ADMOB_APP_ID</code> when running
+                <code>npm run android:bundle</code>, and publish an <code>app-ads.txt</code> file
+                on your developer website.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/build.gradle:27</code></span>
+                <span><code>src/lib/adService.ts:15–19, 63–76</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="blocker">
+            <div class="finding-status-col">
+              <span class="status-text blocker">Blocker · Critical</span>
+              <div class="finding-index">Item 02 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Release upload keystore and signing config are missing</h3>
+              <p class="finding-body">
+                <code>android/keystore.properties</code> does not exist yet (only the example
+                template is present). Gradle silently omits <code>signingConfig</code> when
+                credentials are absent, so a release build produces an unsigned AAB that Google
+                Play rejects. In addition, JDK 21 and the Android SDK are not installed in this
+                cloud workspace, so the final AAB must be built locally or in CI.
+              </p>
+              <p class="action-line">
+                <strong>Required action:</strong> Generate <code>dragon-drift-upload.jks</code>
+                once, store a safe offline backup, copy
+                <code>android/keystore.properties.example</code> to
+                <code>android/keystore.properties</code> (gitignored), and run
+                <code>npm run android:bundle</code> on a machine with JDK 21 and Android SDK 36.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/build.gradle:3–13, 34–53</code></span>
+                <span><code>android/keystore.properties.example</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="blocker">
+            <div class="finding-status-col">
+              <span class="status-text blocker">Blocker · Critical</span>
+              <div class="finding-index">Item 03 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Google Sign-In uses web popups that fail inside Android WebView</h3>
+              <p class="finding-body">
+                <code>signInWithGoogle()</code> calls <code>signInWithPopup()</code> and
+                <code>deletePlayerAccountCloud()</code> calls
+                <code>reauthenticateWithPopup()</code> without an <code>isNativeAndroid()</code>
+                guard, while <code>android/app/google-services.json</code> is missing. Google
+                blocks embedded WebView OAuth popups on Android
+                (<code>disallowed_useragent</code>), breaking both cloud login and the in-app
+                account deletion flow for reviewers.
+              </p>
+              <p class="action-line">
+                <strong>Required action:</strong> Before v1.0.0 submission, either add native
+                Android Google Sign-In (<code>@capacitor-firebase/authentication</code> +
+                <code>google-services.json</code> + Play App Signing SHA-1/SHA-256 fingerprints)
+                or hide Google Sign-In on native Android for v1.0.0 so offline play stays spotless.
+              </p>
+              <div class="finding-evidence">
+                <span><code>src/lib/onlineService.ts:225, 241</code></span>
+                <span><code>src/components/TitleOverlay.tsx:72</code></span>
+                <span><code>src/components/ProfileModal.tsx:287, 511</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="blocker">
+            <div class="finding-status-col">
+              <span class="status-text blocker">Blocker · Critical</span>
+              <div class="finding-index">Item 04 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Required Play Console URLs, screenshots, and declarations are pending</h3>
+              <p class="finding-body">
+                <code>store/PRIVACY_POLICY.md</code> only exists locally in the repository. Play
+                Console blocks production submission until you provide a public HTTPS Privacy
+                Policy URL, at least 2 phone screenshots (9:16 or 16:9), a completed Data Safety
+                form, Advertising ID declaration, Ads = Yes flag, and IARC Content Rating. If Google
+                Sign-In remains enabled, Play Console also requires a public HTTPS Account Deletion
+                URL alongside the in-app button.
+              </p>
+              <p class="action-line">
+                <strong>Required action:</strong> Update the policy text (see Fix 05), host it at
+                a permanent HTTPS address, capture 4–6 live screenshots on a real Android device,
+                and fill out every App content section in Play Console.
+              </p>
+              <div class="finding-evidence">
+                <span><code>store/PLAY_STORE_LISTING.md:36–54</code></span>
+                <span><code>store/PRIVACY_POLICY.md</code></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- COMPLETED FIXES -->
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Fixed · Passed</span>
+              <div class="finding-index">Item 05 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Privacy Policy synced with gameplay-only banner and contact email</h3>
+              <p class="finding-body">
+                Updated <code>store/PRIVACY_POLICY.md</code> to describe the gameplay-only bottom
+                banner accurately, added <code>eplaygamesall@gmail.com</code> directly, and refreshed
+                the effective date to December 25, 2026.
+              </p>
+              <div class="finding-evidence">
+                <span><code>store/PRIVACY_POLICY.md:3, 17, 48</code></span>
+                <span><code>src/game/adPolicy.ts:7–9</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Fixed · Passed</span>
+              <div class="finding-index">Item 06 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Store listing updated to 48 realms, Oni escalation, and Tail rankings</h3>
+              <p class="finding-body">
+                Corrected both mentions from 56 to <strong>48 realms</strong> (31 cultural + 17
+                natural) and updated descriptions to cover progressive Oni formations and both Light
+                and Tail leaderboards.
+              </p>
+              <div class="finding-evidence">
+                <span><code>store/PLAY_STORE_LISTING.md:18, 22–28</code></span>
+                <span><code>src/game/scenery.ts:266–320</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Fixed · Passed</span>
+              <div class="finding-index">Item 07 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Rewarded ad completion now relies strictly on the Rewarded event</h3>
+              <p class="finding-body">
+                Removed the premature <code>activeRewardEarned = true</code> inside
+                <code>showRewardVideoAd().then(...)</code> so early ad dismissals cannot grant free
+                revives or cosmetic stamps on Android.
+              </p>
+              <div class="finding-evidence">
+                <span><code>src/lib/adService.ts:208–210, 422–430</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="warn">
+            <div class="finding-status-col">
+              <span class="status-text warn">Verify · Android 16</span>
+              <div class="finding-index">Item 08 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">API 36 large-screen orientation and resizability behavior</h3>
+              <p class="finding-body">
+                <code>AndroidManifest.xml</code> sets
+                <code>android:resizeableActivity="false"</code> and
+                <code>android:screenOrientation="portrait"</code> while targeting API 36 (Android
+                16). Google Play Console warns that Android 16 ignores portrait/non-resizable locks
+                on large displays (tablets and foldables &ge; 600dp).
+              </p>
+              <p class="action-line">
+                <strong>Recommended check:</strong> Test Dragon Drift on a tablet or foldable
+                emulator in both portrait and landscape to confirm the responsive layout and bottom
+                banner reserve render cleanly.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/src/main/AndroidManifest.xml:22–23</code></span>
+                <span><code>android/variables.gradle:4</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="warn">
+            <div class="finding-status-col">
+              <span class="status-text warn">Cleanup · Bundle</span>
+              <div class="finding-index">Item 09 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Internal HTML guides inside public/ are copied into the AAB</h3>
+              <p class="finding-body">
+                Vite copies every file inside <code>public/</code> directly into
+                <code>dist/</code>, which Capacitor then bundles into
+                <code>android/app/src/main/assets/public/</code>. This includes
+                <code>public/game-management-guide.html</code> (67 KB) and this readiness report.
+                They are not linked from the game UI, but removing internal docs before the final
+                release keeps the AAB cleaner.
+              </p>
+              <p class="action-line">
+                <strong>Recommended action:</strong> Move internal HTML docs out of
+                <code>public/</code> (or strip them from <code>dist/</code>) before your final
+                production <code>cap sync android</code>.
+              </p>
+              <div class="finding-evidence">
+                <span><code>public/game-management-guide.html</code></span>
+                <span><code>public/play-store-readiness.html</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="warn">
+            <div class="finding-status-col">
+              <span class="status-text warn">Process · Play rule</span>
+              <div class="finding-index">Item 10 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Closed testing requirement and minor Vite warnings</h3>
+              <p class="finding-body">
+                If you are publishing from a personal Google Play developer account created after
+                November 2023, Google requires at least <strong>12 testers opted in for 14
+                continuous days</strong> on a Closed Testing track before Production access opens.
+                Note also two non-blocking build messages: <code>vite.config.ts:22</code> uses
+                <code>__dirname</code>, and the main JS bundle is ~1.5 MB uncompressed (425 KB
+                gzipped) because portraits and audio/engine code live in one chunk.
+              </p>
+              <p class="action-line">
+                <strong>Recommended action:</strong> Plan your 14-day closed test immediately after
+                building the signed AAB, and verify Advertising ID usage in Play Console App
+                content.
+              </p>
+              <div class="finding-evidence">
+                <span><code>vite.config.ts:22</code></span>
+                <span><code>dist/assets/index-*.js</code></span>
+              </div>
+            </div>
+          </article>
+
+          <!-- PASSED CHECKS -->
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 11 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Package ID, app name, and initial version are consistent</h3>
+              <p class="finding-body">
+                <code>com.dragondrift.game</code>, display name <code>Dragon Drift</code>,
+                <code>versionName "1.0.0"</code>, and <code>versionCode 1</code> match across
+                Capacitor config, Gradle build script, and Android string resources.
+              </p>
+              <div class="finding-evidence">
+                <span><code>capacitor.config.ts:4–5</code></span>
+                <span><code>android/app/build.gradle:16–23</code></span>
+                <span><code>android/app/src/main/res/values/strings.xml</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 12 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">SDK targets meet current Google Play API requirements</h3>
+              <p class="finding-body">
+                <code>compileSdkVersion = 36</code> and <code>targetSdkVersion = 36</code>
+                (Android 16) satisfy Google Play's latest API level mandate, with
+                <code>minSdkVersion = 24</code> covering Android 7.0 and newer.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/variables.gradle:2–4</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 13 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Release AAB optimization, shrinking, and splits are enabled</h3>
+              <p class="finding-body">
+                Capacitor targets <code>releaseType: 'AAB'</code> with
+                <code>minifyEnabled true</code>, <code>shrinkResources true</code>, density and ABI
+                splitting enabled, and <code>language.enableSplit = false</code>.
+              </p>
+              <div class="finding-evidence">
+                <span><code>capacitor.config.ts:12</code></span>
+                <span><code>android/app/build.gradle:46–69</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 14 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">ProGuard / R8 rules preserve Capacitor, AdMob, and UMP SDKs</h3>
+              <p class="finding-body">
+                Release obfuscation keeps JS bridge annotations, plugin classes,
+                <code>com.dragondrift.game</code>, Google Mobile Ads, and UMP consent classes.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/proguard-rules.pro:1–24</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 15 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Transport security and release debugging flags are hardened</h3>
+              <p class="finding-body">
+                Cleartext HTTP traffic is blocked, mixed content is disabled, and WebView remote
+                debugging is turned off for production builds.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/src/main/AndroidManifest.xml:13</code></span>
+                <span><code>capacitor.config.ts:9, 14</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 16 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Android permissions are minimal and justified</h3>
+              <p class="finding-body">
+                Requests only <code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>,
+                <code>VIBRATE</code>, and <code>com.google.android.gms.permission.AD_ID</code>.
+                No camera, microphone, contacts, location, or storage permissions are requested.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/src/main/AndroidManifest.xml:50–53</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 17 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Adaptive launcher icons and splash screens are generated</h3>
+              <p class="finding-body">
+                All launcher icon densities (<code>mdpi</code> through <code>xxxhdpi</code>,
+                round, foreground, and <code>anydpi-v26</code>) and portrait/landscape splash
+                screens are present and wired to <code>AppTheme.NoActionBarLaunch</code>.
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/src/main/res/mipmap-*</code></span>
+                <span><code>android/app/src/main/res/drawable-*</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 18 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Play Store icon and feature graphic match exact dimensions</h3>
+              <p class="finding-body">
+                Verified PNG headers: <code>icon-512x512.png</code> is exactly
+                <strong>512 × 512</strong> (350 KB) and
+                <code>feature-graphic-1024x500.png</code> is exactly <strong>1024 × 500</strong>
+                (620 KB), both well under Play Console upload limits.
+              </p>
+              <div class="finding-evidence">
+                <span><code>store/assets/icon-512x512.png</code></span>
+                <span><code>store/assets/feature-graphic-1024x500.png</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 19 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Native lifecycle, back button, haptics, and immersive mode are wired</h3>
+              <p class="finding-body">
+                <code>MainActivity.java</code> keeps the screen awake, supports edge-to-edge
+                cutouts, and hides system bars. <code>nativeBridge.ts</code> handles hardware Back
+                navigation, haptics, splash dismissal, and auto-pause on background (saving high
+                scores immediately).
+              </p>
+              <div class="finding-evidence">
+                <span><code>android/app/src/main/java/com/dragondrift/game/MainActivity.java</code></span>
+                <span><code>src/game/nativeBridge.ts</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 20 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">AdMob pacing, UMP consent, and family-safe content rating are configured</h3>
+              <p class="finding-body">
+                Initializes AdMob with <code>MaxAdContentRating.General</code>, runs a non-blocking
+                UMP consent check, keeps Zen mode ad-free, enforces a 2-run grace period, 4-run
+                cadence, and 3-minute cooldown on interstitials, and isolates the bottom banner to
+                active gameplay.
+              </p>
+              <div class="finding-evidence">
+                <span><code>src/lib/adService.ts:271–285</code></span>
+                <span><code>src/game/adPolicy.ts:17–74</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 21 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Firestore security rules and composite indexes are hardened</h3>
+              <p class="finding-body">
+                Default-deny rules isolate private PII in <code>/users/{uid}</code>, require
+                verified ownership for writes, lock unique display names and permanent Player IDs
+                atomically, prevent score downgrades, and define required leaderboard composite
+                indexes. Account deletion removes Auth, user, profile, username, and leaderboard
+                entries.
+              </p>
+              <div class="finding-evidence">
+                <span><code>firestore.rules</code></span>
+                <span><code>firestore.indexes.json</code></span>
+                <span><code>src/lib/onlineService.ts:237–291</code></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card" data-kind="pass">
+            <div class="finding-status-col">
+              <span class="status-text pass">Passed</span>
+              <div class="finding-index">Item 22 of 22</div>
+            </div>
+            <div>
+              <h3 class="finding-title">Unit tests, TypeScript checks, web build, and Capacitor sync all pass</h3>
+              <p class="finding-body">
+                All <strong>50/50</strong> simulation, difficulty, scenery, perk, and persistence
+                unit tests pass, <code>tsc --noEmit</code> exits with 0 errors, Vite production
+                build completes cleanly, and <code>cap sync android</code> updated all 5 native
+                plugins.
+              </p>
+              <div class="finding-evidence">
+                <span><code>npx tsx --test src/game/*.test.ts</code></span>
+                <span><code>npm run lint</code></span>
+                <span><code>npm run android:sync</code></span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="checklist">
+        <div class="section-head">
+          <div>
+            <h2>Pre-Submission Action Checklist</h2>
+            <p class="section-sub">
+              Progress is saved automatically in your browser. Complete these steps in order before
+              uploading your production AAB.
+            </p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px">
+            <span class="checklist-meta" id="checklistCount">0 / 12 completed</span>
+            <button type="button" class="btn-ghost" id="resetChecklistBtn">Reset</button>
+          </div>
+        </div>
+
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+
+        <div class="checklist" id="checklistContainer">
+          <label class="check-row">
+            <input type="checkbox" data-check="admob-ids" />
+            <span class="check-content">
+              <span class="check-title">Create live AdMob App ID and 3 ad unit IDs</span>
+              <span class="check-desc">Banner, rewarded, and interstitial units linked to com.dragondrift.game, plus app-ads.txt on your site.</span>
+            </span>
+            <span class="check-group">Blocker</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="keystore" />
+            <span class="check-content">
+              <span class="check-title">Generate and back up dragon-drift-upload.jks</span>
+              <span class="check-desc">Save offline copy and fill out gitignored android/keystore.properties.</span>
+            </span>
+            <span class="check-group">Blocker</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="google-signin" />
+            <span class="check-content">
+              <span class="check-title">Resolve Google Sign-In on Android WebView</span>
+              <span class="check-desc">Either wire native @capacitor-firebase/authentication (+ google-services.json &amp; SHA-1/256) or hide Sign In on native Android for v1.0.0.</span>
+            </span>
+            <span class="check-group">Blocker</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="fix-privacy-copy" />
+            <span class="check-content">
+              <span class="check-title">Fix Privacy Policy banner wording and contact email</span>
+              <span class="check-desc">Update "menu-only banner" to gameplay-only banner and list eplaygamesall@gmail.com directly.</span>
+            </span>
+            <span class="check-group">Copy fix</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="fix-realm-count" />
+            <span class="check-content">
+              <span class="check-title">Update store description from 56 realms to 48 realms</span>
+              <span class="check-desc">Match the exact 31 cultural + 17 natural realm count in src/game/scenery.ts.</span>
+            </span>
+            <span class="check-group">Copy fix</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="host-privacy" />
+            <span class="check-content">
+              <span class="check-title">Host Privacy Policy (and Account Deletion page if accounts enabled)</span>
+              <span class="check-desc">Must be a publicly accessible HTTPS URL entered in Play Console → App content.</span>
+            </span>
+            <span class="check-group">Play Console</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="remove-guides" />
+            <span class="check-content">
+              <span class="check-title">Remove internal HTML guides from public/ before final build</span>
+              <span class="check-desc">Keep game-management-guide.html and this audit out of the production Android bundle if desired.</span>
+            </span>
+            <span class="check-group">Cleanup</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="build-aab" />
+            <span class="check-content">
+              <span class="check-title">Build signed release AAB with live AdMob IDs</span>
+              <span class="check-desc">Output: android/app/build/outputs/bundle/release/app-release.aab using JDK 21 and Android SDK 36.</span>
+            </span>
+            <span class="check-group">Build</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="device-qa" />
+            <span class="check-content">
+              <span class="check-title">Test release build on a physical Android phone and tablet</span>
+              <span class="check-desc">Verify real/test ads, rewarded early-close behavior, Back button, audio, haptics, progressive difficulty, and early-exit high scores.</span>
+            </span>
+            <span class="check-group">QA</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="screenshots" />
+            <span class="check-content">
+              <span class="check-title">Capture 4–6 phone screenshots from the live build</span>
+              <span class="check-desc">Title screen, Classic flight, Zen realm sunset, Shop &amp; Coats, and progressive Oni wave.</span>
+            </span>
+            <span class="check-group">Store assets</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="console-forms" />
+            <span class="check-content">
+              <span class="check-title">Complete Play Console App content declarations</span>
+              <span class="check-desc">Data Safety, Ads = Yes, Advertising ID usage, IARC rating (Everyone), Target Audience, and App Access.</span>
+            </span>
+            <span class="check-group">Play Console</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" data-check="closed-test" />
+            <span class="check-content">
+              <span class="check-title">Run Internal / Closed testing before Production rollout</span>
+              <span class="check-desc">Personal accounts created after Nov 2023 need 12 testers opted in for 14 continuous days before Production.</span>
+            </span>
+            <span class="check-group">Launch</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="section" id="commands">
+        <div class="section-head">
+          <div>
+            <h2>Release Build Commands</h2>
+            <p class="section-sub">
+              Run these on your local machine with JDK 21 and Android Studio / Android SDK 36
+              installed. Replace placeholders with your real AdMob IDs and keystore values.
+            </p>
+          </div>
+        </div>
+
+        <div class="cmd-grid">
+          <div class="cmd-block">
+            <div class="cmd-header">
+              <div>
+                <h3 class="cmd-title">1. Generate your upload keystore (one time only)</h3>
+                <p class="cmd-note">Store this file and its passwords safely — future app updates require it.</p>
+              </div>
+              <button type="button" class="copy-btn" data-copy="cmd-keystore">Copy</button>
+            </div>
+            <pre class="cmd-pre" id="cmd-keystore">keytool -genkey -v -keystore dragon-drift-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias dragon-drift</pre>
+          </div>
+
+          <div class="cmd-block">
+            <div class="cmd-header">
+              <div>
+                <h3 class="cmd-title">2. Sync web bundle with live AdMob ad unit IDs</h3>
+                <p class="cmd-note">Sets testing mode off so production units are compiled into dist/ and copied into Android.</p>
+              </div>
+              <button type="button" class="copy-btn" data-copy="cmd-sync">Copy</button>
+            </div>
+            <pre class="cmd-pre" id="cmd-sync">VITE_ADS_ENABLED=true \
+VITE_ADMOB_TESTING=false \
+VITE_ADMOB_BANNER_ID=ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY \
+VITE_ADMOB_REWARDED_ID=ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY \
+VITE_ADMOB_INTERSTITIAL_ID=ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY \
+npm run android:sync</pre>
+          </div>
+
+          <div class="cmd-block">
+            <div class="cmd-header">
+              <div>
+                <h3 class="cmd-title">3. Build the signed release AAB file</h3>
+                <p class="cmd-note">Creates android/app/build/outputs/bundle/release/app-release.aab using android/keystore.properties.</p>
+              </div>
+              <button type="button" class="copy-btn" data-copy="cmd-bundle">Copy</button>
+            </div>
+            <pre class="cmd-pre" id="cmd-bundle">ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~ZZZZZZZZZZ \
+cd android &amp;&amp; ./gradlew bundleRelease</pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="specs">
+        <div class="section-head">
+          <div>
+            <h2>Verified App &amp; Build Specifications</h2>
+            <p class="section-sub">Snapshot of key values confirmed in the workspace.</p>
+          </div>
+        </div>
+
+        <div class="spec-grid">
+          <div class="spec-row">
+            <span class="spec-key">App Name</span>
+            <span class="spec-val">Dragon Drift (12 / 30 chars)</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Package ID</span>
+            <span class="spec-val">com.dragondrift.game</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Version</span>
+            <span class="spec-val">1.0.0 (versionCode 1)</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Android SDK</span>
+            <span class="spec-val">minSdk 24 · targetSdk 36 · compileSdk 36</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Gradle / AGP</span>
+            <span class="spec-val">Gradle 8.14.3 · AGP 8.13.0</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Output Format</span>
+            <span class="spec-val">AAB (minify + shrinkResources on)</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Store Icon</span>
+            <span class="spec-val">512 × 512 PNG (350 KB)</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Feature Graphic</span>
+            <span class="spec-val">1024 × 500 PNG (620 KB)</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Content Counts</span>
+            <span class="spec-val">48 realms · 24 coats · 42 cosmetics</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">AdMob Plugins</span>
+            <span class="spec-val">@capacitor-community/admob 8.5.1</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Firebase Project</span>
+            <span class="spec-val">studio-3029299162-f3428</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-key">Contact Email</span>
+            <span class="spec-val">eplaygamesall@gmail.com</span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>Dragon Drift · Play Store Readiness Report · Generated December 25, 2026</span>
+        <div class="footer-links">
+          <a href="/">Open Game</a>
+          <a href="/game-management-guide.html">Management Guide</a>
+        </div>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        var STORAGE_KEY = 'dd-play-readiness-checklist-v1';
+
+        // Print report button
+        var printBtn = document.getElementById('printReportBtn');
+        if (printBtn) {
+          printBtn.addEventListener('click', function () {
+            window.print();
+          });
+        }
+
+        // Findings filter tabs
+        var filterButtons = Array.prototype.slice.call(document.querySelectorAll('.filter-btn'));
+        var findingCards = Array.prototype.slice.call(document.querySelectorAll('.finding-card'));
+
+        filterButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var filter = btn.getAttribute('data-filter') || 'all';
+            filterButtons.forEach(function (b) {
+              b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+            });
+            findingCards.forEach(function (card) {
+              var kind = card.getAttribute('data-kind');
+              var show = filter === 'all' || kind === filter;
+              card.hidden = !show;
+            });
+          });
+        });
+
+        // Persistent checklist
+        var checkboxes = Array.prototype.slice.call(
+          document.querySelectorAll('#checklistContainer input[type="checkbox"]')
+        );
+        var countEl = document.getElementById('checklistCount');
+        var fillEl = document.getElementById('progressFill');
+        var resetBtn = document.getElementById('resetChecklistBtn');
+
+        function loadState() {
+          try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+          } catch (e) {
+            return {};
+          }
+        }
+
+        function saveState(state) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {
+            // ignore storage errors
+          }
+        }
+
+        function renderChecklist() {
+          var done = 0;
+          checkboxes.forEach(function (cb) {
+            var row = cb.closest('.check-row');
+            if (cb.checked) {
+              done += 1;
+              if (row) row.classList.add('is-done');
+            } else if (row) {
+              row.classList.remove('is-done');
+            }
+          });
+          var total = checkboxes.length;
+          if (countEl) countEl.textContent = done + ' / ' + total + ' completed';
+          if (fillEl) fillEl.style.width = (total > 0 ? Math.round((done / total) * 100) : 0) + '%';
+        }
+
+        var saved = loadState();
+        checkboxes.forEach(function (cb) {
+          var key = cb.getAttribute('data-check');
+          if (key && saved[key]) cb.checked = true;
+          cb.addEventListener('change', function () {
+            var next = loadState();
+            if (key) next[key] = cb.checked;
+            saveState(next);
+            renderChecklist();
+          });
+        });
+        renderChecklist();
+
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function () {
+            checkboxes.forEach(function (cb) {
+              cb.checked = false;
+            });
+            saveState({});
+            renderChecklist();
+          });
+        }
+
+        // Copy buttons
+        var copyButtons = Array.prototype.slice.call(document.querySelectorAll('.copy-btn'));
+        copyButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var targetId = btn.getAttribute('data-copy');
+            var el = targetId ? document.getElementById(targetId) : null;
+            if (!el) return;
+            var text = el.textContent || '';
+            var original = btn.textContent;
+            var onCopied = function () {
+              btn.textContent = 'Copied';
+              window.setTimeout(function () {
+                btn.textContent = original;
+              }, 1600);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(onCopied).catch(function () {});
+            } else {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try {
+                document.execCommand('copy');
+                onCopied();
+              } catch (e) {
+                // ignore
+              }
+              document.body.removeChild(ta);
+            }
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

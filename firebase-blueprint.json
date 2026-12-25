@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private player account, wallet balance, owned skins, and personal records. Strictly owner-only.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "orbBalance": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000,
+          "description": "Spendable spirit orbs collected across runs"
+        },
+        "totalOrbsEarned": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000,
+          "description": "Lifetime spirit orbs collected"
+        },
+        "ownedSkins": {
+          "type": "array",
+          "description": "Bounded list of purchased/owned dragon skin IDs (max 32)"
+        },
+        "selectedSkin": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z_]+$"
+        },
+        "bestClassic": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "bestZen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "bestTail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "orbBalance",
+        "totalOrbsEarned",
+        "ownedSkins",
+        "selectedSkin",
+        "bestClassic",
+        "bestZen",
+        "bestTail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public player display profile without any PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 9,
+          "pattern": "^DD-[A-HJ-NP-Z2-9]{6}$",
+          "description": "Unique shareable player identifier"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9 _\\-.'!]+$"
+        },
+        "nameKey": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_]+$",
+          "description": "Normalized case-insensitive unique key derived from displayName"
+        },
+        "portraitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^(vermilion_dragon|jade_spirit|lotus_fox|moon_phoenix|cloud_kirin|eclipse_sage|skin_[a-z_]+)$",
+          "description": "Legacy portrait ID or dragon skin head avatar ID (skin_<skinId>)"
+        },
+        "frameId": {
+          "type": "string",
+          "maxLength": 24,
+          "enum": [
+            "brass",
+            "vermilion_lacquer",
+            "jade_carving",
+            "moonlit_silver",
+            "lotus_bloom",
+            "aurora_prism"
+          ]
+        },
+        "skinId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z_]+$"
+        },
+        "bestClassic": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "bestZen": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50000
+        },
+        "bestTail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerId",
+        "displayName",
+        "nameKey",
+        "portraitId",
+        "skinId",
+        "bestClassic",
+        "bestZen",
+        "bestTail",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public high score record for one player in one mode and time bucket (all, month, week, day).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bucketKey": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(classic|zen)_(all_all|month_[0-9]{4}-[0-9]{2}|week_[0-9]{4}-W[0-9]{2}|day_[0-9]{4}-[0-9]{2}-[0-9]{2})$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["classic", "zen"]
+        },
+        "periodType": {
+          "type": "string",
+          "enum": ["all", "month", "week", "day"]
+        },
+        "periodKey": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^(all|[0-9]{4}-[0-9]{2}|[0-9]{4}-W[0-9]{2}|[0-9]{4}-[0-9]{2}-[0-9]{2})$"
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50000,
+          "description": "Best Light score for this player in this mode and period bucket"
+        },
+        "tailLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400,
+          "description": "Longest dragon tail length (segments) achieved by this player in this mode and period bucket"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9 _\\-.'!]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 9,
+          "pattern": "^DD-[A-HJ-NP-Z2-9]{6}$"
+        },
+        "portraitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^(vermilion_dragon|jade_spirit|lotus_fox|moon_phoenix|cloud_kirin|eclipse_sage|skin_[a-z_]+)$",
+          "description": "Legacy portrait ID or dragon skin head avatar ID (skin_<skinId>)"
+        },
+        "frameId": {
+          "type": "string",
+          "maxLength": 24,
+          "enum": [
+            "brass",
+            "vermilion_lacquer",
+            "jade_carving",
+            "moonlit_silver",
+            "lotus_bloom",
+            "aurora_prism"
+          ]
+        },
+        "skinId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z_]+$"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "bucketKey",
+        "mode",
+        "periodType",
+        "periodKey",
+        "score",
+        "tailLength",
+        "displayName",
+        "portraitId",
+        "skinId",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Atomic uniqueness lock mapping a normalized display name key to one owning uid.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameKey": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9 _\\-.'!]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "nameKey", "displayName", "createdAt", "updatedAt"]
+    },
+    "PlayerIdReservation": {
+      "title": "PlayerIdReservation",
+      "description": "Permanent atomic uniqueness lock mapping a shareable DD-XXXXXX player ID to one owning uid.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 9,
+          "pattern": "^DD-[A-HJ-NP-Z2-9]{6}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "playerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private player account data including email, spendable orbs wallet, and owned dragon skins."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Public player display name, unique playerId, normalized nameKey, portrait choice, equipped dragon coat, and best stats (zero PII)."
+    },
+    "/usernames/{nameKey}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Unique case-insensitive display name reservation docs locked to a single player uid."
+    },
+    "/playerIds/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerIdReservation" },
+      "description": "Permanent unique player ID reservation docs locked to a single player uid."
+    },
+    "/leaderboards/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public best score entries indexed by bucketKey for all-time, monthly, weekly, and date leaderboards."
+    }
+  }
+}

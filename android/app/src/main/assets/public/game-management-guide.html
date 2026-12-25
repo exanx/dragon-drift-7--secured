@@ -1,0 +1,1790 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dragon Drift — Game Management &amp; Publishing Guide</title>
+    <meta
+      name="description"
+      content="Operations, key management, Android signing, Play Store release, Firebase, and troubleshooting guide for Dragon Drift."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f6f7fb;
+        --surface: #ffffff;
+        --surface-subtle: #eff1f7;
+        --surface-code: #14122b;
+        --ink: #171826;
+        --ink-muted: #52566e;
+        --ink-subtle: #6e738c;
+        --border: #dfe2ec;
+        --border-strong: #c9cedd;
+        --accent: #1d1a44;
+        --accent-hover: #2d2963;
+        --accent-soft: #eceef9;
+        --warn-bg: #fff9ec;
+        --warn-border: #ead59e;
+        --warn-ink: #6d4f0a;
+        --ok-bg: #eef7f3;
+        --ok-border: #bedccc;
+        --ok-ink: #16593b;
+        --danger-bg: #fdf1f1;
+        --danger-border: #e8c2c2;
+        --danger-ink: #842029;
+        --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+        --font-body: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --radius: 10px;
+        --radius-sm: 6px;
+        --header-h: 64px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: calc(var(--header-h) + 24px);
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: 15px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+      }
+
+      a:hover {
+        color: var(--accent-hover);
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* Top Bar (3 zones) */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: var(--header-h);
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .topbar-inner {
+        max-width: 1280px;
+        height: 100%;
+        margin: 0 auto;
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+      }
+
+      .brand {
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--accent);
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+        letter-spacing: -0.01em;
+      }
+
+      .topnav {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        overflow: hidden;
+      }
+
+      .topnav a {
+        color: var(--ink-muted);
+        text-decoration: none;
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: color 150ms ease;
+      }
+
+      .topnav a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      .btn-primary {
+        appearance: none;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: #ffffff;
+        font-family: var(--font-body);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        padding: 9px 18px;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background 150ms ease, transform 150ms ease;
+      }
+
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-secondary {
+        appearance: none;
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 150ms ease, border-color 150ms ease;
+      }
+
+      .btn-secondary:hover {
+        background: var(--surface-subtle);
+        border-color: var(--ink-subtle);
+      }
+
+      /* Main Layout */
+      .layout {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 36px 24px 80px;
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        gap: 48px;
+        align-items: start;
+      }
+
+      /* Sidebar Navigation */
+      .sidebar {
+        position: sticky;
+        top: calc(var(--header-h) + 28px);
+      }
+
+      .search-wrap {
+        margin-bottom: 20px;
+      }
+
+      .search-label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        margin-bottom: 6px;
+      }
+
+      .search-input {
+        width: 100%;
+        padding: 9px 12px;
+        font-family: var(--font-body);
+        font-size: 0.85rem;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        transition: border-color 150ms ease;
+      }
+
+      .search-input:focus {
+        border-color: var(--accent);
+        outline: none;
+      }
+
+      .search-meta {
+        margin-top: 6px;
+        font-size: 0.75rem;
+        color: var(--ink-subtle);
+        min-height: 18px;
+      }
+
+      .toc-title {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--ink-subtle);
+        margin: 0 0 10px;
+        letter-spacing: 0.02em;
+      }
+
+      .toc {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border-top: 1px solid var(--border);
+      }
+
+      .toc li {
+        border-bottom: 1px solid var(--border);
+      }
+
+      .toc a {
+        display: block;
+        padding: 9px 4px;
+        font-size: 0.84rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+        text-decoration: none;
+        transition: color 150ms ease;
+      }
+
+      .toc a:hover,
+      .toc a.active {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      /* Article Content */
+      .content {
+        min-width: 0;
+      }
+
+      .hero {
+        padding-bottom: 28px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 36px;
+      }
+
+      .hero-meta {
+        font-size: 0.8125rem;
+        color: var(--ink-subtle);
+        margin-bottom: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .hero h1 {
+        font-family: var(--font-display);
+        font-size: clamp(2rem, 3.6vw, 2.85rem);
+        font-weight: 700;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        color: var(--accent);
+        margin: 0 0 14px;
+        text-wrap: balance;
+        max-width: 24ch;
+      }
+
+      .hero p {
+        margin: 0;
+        font-size: 1rem;
+        color: var(--ink-muted);
+        max-width: 68ch;
+      }
+
+      /* Facts Strip */
+      .facts-grid {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .fact {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+      }
+
+      .fact-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--ink-subtle);
+        margin-bottom: 4px;
+      }
+
+      .fact-value {
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--ink);
+        word-break: break-word;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Sections */
+      section.guide-section {
+        margin-bottom: 48px;
+        padding-bottom: 40px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      section.guide-section:last-of-type {
+        border-bottom: 0;
+        margin-bottom: 24px;
+      }
+
+      section.guide-section.is-hidden {
+        display: none;
+      }
+
+      .section-header {
+        margin-bottom: 18px;
+      }
+
+      .section-header h2 {
+        font-family: var(--font-display);
+        font-size: 1.55rem;
+        font-weight: 700;
+        color: var(--accent);
+        margin: 0 0 6px;
+        letter-spacing: -0.015em;
+        line-height: 1.25;
+      }
+
+      .section-header p {
+        margin: 0;
+        color: var(--ink-muted);
+        max-width: 70ch;
+        font-size: 0.95rem;
+      }
+
+      h3 {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--ink);
+        margin: 26px 0 10px;
+      }
+
+      p {
+        margin: 0 0 14px;
+        max-width: 74ch;
+      }
+
+      ul,
+      ol {
+        margin: 0 0 16px;
+        padding-left: 22px;
+        max-width: 74ch;
+      }
+
+      li {
+        margin-bottom: 6px;
+      }
+
+      code {
+        font-family: var(--font-mono);
+        font-size: 0.84em;
+        background: var(--surface-subtle);
+        color: var(--accent);
+        padding: 2px 5px;
+        border-radius: 4px;
+      }
+
+      /* Callouts (all-around hairline border, no thick left bar) */
+      .callout {
+        border-radius: var(--radius);
+        padding: 14px 18px;
+        margin: 18px 0;
+        font-size: 0.9rem;
+        line-height: 1.55;
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .callout strong.callout-title {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+
+      .callout.warn {
+        background: var(--warn-bg);
+        border-color: var(--warn-border);
+        color: var(--warn-ink);
+      }
+
+      .callout.ok {
+        background: var(--ok-bg);
+        border-color: var(--ok-border);
+        color: var(--ok-ink);
+      }
+
+      .callout.danger {
+        background: var(--danger-bg);
+        border-color: var(--danger-border);
+        color: var(--danger-ink);
+      }
+
+      /* Code Blocks */
+      .code-block {
+        margin: 14px 0 20px;
+        border-radius: var(--radius);
+        background: var(--surface-code);
+        color: #eef0fa;
+        overflow: hidden;
+        border: 1px solid #26234d;
+      }
+
+      .code-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 14px;
+        background: rgba(255, 255, 255, 0.05);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+        gap: 12px;
+      }
+
+      .code-label {
+        font-family: var(--font-mono);
+        font-size: 0.74rem;
+        color: #b7bce0;
+      }
+
+      .copy-btn {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: transparent;
+        color: #f3f5fc;
+        font-family: var(--font-body);
+        font-size: 0.74rem;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 5px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 150ms ease, border-color 150ms ease;
+      }
+
+      .copy-btn:hover {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: rgba(255, 255, 255, 0.4);
+      }
+
+      .code-block pre {
+        margin: 0;
+        padding: 14px 16px;
+        overflow-x: auto;
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        line-height: 1.6;
+        color: #eef0fa;
+        white-space: pre;
+      }
+
+      .code-block code {
+        background: none;
+        color: inherit;
+        padding: 0;
+        font-size: inherit;
+      }
+
+      /* Tables */
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        margin: 14px 0 20px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.86rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      th {
+        text-align: left;
+        font-weight: 700;
+        font-size: 0.78rem;
+        color: var(--ink-muted);
+        background: var(--surface-subtle);
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        white-space: nowrap;
+      }
+
+      td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      td code {
+        font-size: 0.79rem;
+        word-break: break-word;
+      }
+
+      /* Step List */
+      .steps {
+        list-style: none;
+        padding: 0;
+        margin: 16px 0 20px;
+        display: grid;
+        gap: 12px;
+        max-width: none;
+      }
+
+      .step {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+      }
+
+      .step-title {
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: var(--accent);
+        margin-bottom: 4px;
+      }
+
+      .step p:last-child,
+      .step .code-block:last-child {
+        margin-bottom: 0;
+      }
+
+      /* Two-Column Rule Cards */
+      .rule-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin: 16px 0 20px;
+      }
+
+      .rule-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
+      }
+
+      .rule-card h4 {
+        margin: 0 0 6px;
+        font-size: 0.94rem;
+        font-weight: 700;
+        color: var(--accent);
+      }
+
+      .rule-card p {
+        margin: 0;
+        font-size: 0.87rem;
+        color: var(--ink-muted);
+      }
+
+      /* Interactive Checklist */
+      .checklist-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 12px 0 14px;
+      }
+
+      .checklist-status {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .checklist {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+
+      .check-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--border);
+        cursor: pointer;
+        transition: background 140ms ease;
+      }
+
+      .check-item:last-child {
+        border-bottom: 0;
+      }
+
+      .check-item:hover {
+        background: var(--surface-subtle);
+      }
+
+      .check-item input[type='checkbox'] {
+        width: 17px;
+        height: 17px;
+        margin-top: 2px;
+        accent-color: var(--accent);
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .check-item span {
+        font-size: 0.9rem;
+        color: var(--ink);
+      }
+
+      .check-item.checked span {
+        color: var(--ink-subtle);
+        text-decoration: line-through;
+      }
+
+      /* Troubleshooting Accordion */
+      .faq {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        overflow: hidden;
+      }
+
+      .faq details {
+        border-bottom: 1px solid var(--border);
+      }
+
+      .faq details:last-child {
+        border-bottom: 0;
+      }
+
+      .faq summary {
+        padding: 14px 18px;
+        font-weight: 600;
+        font-size: 0.92rem;
+        color: var(--ink);
+        cursor: pointer;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .faq summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .faq summary::after {
+        content: '+';
+        font-family: var(--font-mono);
+        font-size: 1rem;
+        color: var(--ink-subtle);
+        flex-shrink: 0;
+      }
+
+      .faq details[open] summary::after {
+        content: '−';
+      }
+
+      .faq details[open] summary {
+        border-bottom: 1px solid var(--border);
+        background: var(--surface-subtle);
+      }
+
+      .faq-body {
+        padding: 14px 18px;
+        font-size: 0.89rem;
+        color: var(--ink-muted);
+      }
+
+      .faq-body p:last-child {
+        margin-bottom: 0;
+      }
+
+      /* Empty Search Notice */
+      .empty-search {
+        display: none;
+        padding: 28px;
+        text-align: center;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        color: var(--ink-muted);
+      }
+
+      .empty-search.visible {
+        display: block;
+      }
+
+      footer {
+        margin-top: 32px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        font-size: 0.82rem;
+        color: var(--ink-subtle);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      /* Responsive */
+      @media (max-width: 980px) {
+        .layout {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+
+        .sidebar {
+          position: static;
+          border-bottom: 1px solid var(--border);
+          padding-bottom: 20px;
+        }
+
+        .toc {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+          gap: 0 16px;
+        }
+
+        .facts-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .topnav {
+          display: none;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .topbar-inner {
+          padding: 0 16px;
+        }
+
+        .layout {
+          padding: 24px 16px 60px;
+        }
+
+        .facts-grid,
+        .rule-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Print Styles */
+      @media print {
+        .topbar,
+        .sidebar,
+        .copy-btn,
+        .checklist-toolbar .btn-secondary {
+          display: none !important;
+        }
+
+        body {
+          background: #ffffff;
+          font-size: 11pt;
+        }
+
+        .layout {
+          display: block;
+          padding: 0;
+          max-width: none;
+        }
+
+        .code-block {
+          background: #f3f4f8;
+          color: #171826;
+          border: 1px solid #cfd3e2;
+        }
+
+        .code-bar {
+          background: #e8ebf3;
+          border-bottom-color: #cfd3e2;
+        }
+
+        .code-label,
+        .code-block pre {
+          color: #171826;
+        }
+
+        section.guide-section {
+          break-inside: auto;
+        }
+
+        .step,
+        .rule-card,
+        .callout,
+        .table-wrap,
+        .code-block {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#top" class="brand">Dragon Drift Handbook</a>
+        <nav class="topnav" aria-label="Primary sections">
+          <a href="#keys">Keys &amp; Env</a>
+          <a href="#admob">AdMob</a>
+          <a href="#signing">Signing</a>
+          <a href="#updates">Updates</a>
+          <a href="#firebase">Firebase</a>
+        </nav>
+        <button type="button" class="btn-primary" id="printBtn">Print / Save PDF</button>
+      </div>
+    </header>
+
+    <div class="layout" id="top">
+      <aside class="sidebar" aria-label="Guide navigation">
+        <div class="search-wrap">
+          <label for="guideSearch" class="search-label">Filter handbook</label>
+          <input
+            type="search"
+            id="guideSearch"
+            class="search-input"
+            placeholder="Search keys, AdMob, keystore..."
+            autocomplete="off"
+          />
+          <div class="search-meta" id="searchMeta" aria-live="polite"></div>
+        </div>
+
+        <p class="toc-title">Sections</p>
+        <ul class="toc" id="tocList">
+          <li><a href="#overview">01. Project Snapshot</a></li>
+          <li><a href="#keys">02. Keys &amp; Environment Variables</a></li>
+          <li><a href="#admob">03. AdMob &amp; Live Ad IDs</a></li>
+          <li><a href="#signing">04. Android Keystore &amp; Signing</a></li>
+          <li><a href="#updates">05. Safe Updates &amp; Player Data</a></li>
+          <li><a href="#release">06. Build &amp; Release Workflow</a></li>
+          <li><a href="#firebase">07. Firebase &amp; Google Sign-In</a></li>
+          <li><a href="#playstore">08. Play Console &amp; Data Safety</a></li>
+          <li><a href="#files">09. Important Project Files</a></li>
+          <li><a href="#troubleshooting">10. Troubleshooting</a></li>
+          <li><a href="#checklist">11. Launch Checklist</a></li>
+        </ul>
+      </aside>
+
+      <main class="content">
+        <div class="hero">
+          <div class="hero-meta">
+            <span>Dragon Drift</span>
+            <span aria-hidden="true">·</span>
+            <span>Version 1.0.0 (code 1)</span>
+            <span aria-hidden="true">·</span>
+            <span>Updated December 23, 2026</span>
+          </div>
+          <h1>How to manage, sign, update, and publish Dragon Drift</h1>
+          <p>
+            A complete, offline-ready reference covering every key, environment variable, Android
+            signing file, Play Store update rule, Firebase configuration, and release command for
+            this Capacitor game. Bookmark it or press Print to save a PDF copy.
+          </p>
+
+          <div class="facts-grid">
+            <div class="fact">
+              <div class="fact-label">Android Package ID</div>
+              <div class="fact-value">com.dragondrift.game</div>
+            </div>
+            <div class="fact">
+              <div class="fact-label">SDK Levels</div>
+              <div class="fact-value">min 24 · target 36</div>
+            </div>
+            <div class="fact">
+              <div class="fact-label">Current Version</div>
+              <div class="fact-value">1.0.0 (code 1)</div>
+            </div>
+            <div class="fact">
+              <div class="fact-label">Capacitor Origin</div>
+              <div class="fact-value">https://localhost</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="empty-search" id="emptySearch">
+          No sections match your filter. Clear the search box to view the full guide.
+        </div>
+
+        <!-- 01 -->
+        <section class="guide-section" id="overview">
+          <div class="section-header">
+            <h2>01. Project Snapshot</h2>
+            <p>Core identifiers and architecture you will reference whenever updating the app or configuring Google Play, AdMob, and Firebase.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Setting</th>
+                  <th>Current Value</th>
+                  <th>Where It Lives</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>App Name</td>
+                  <td><code>Dragon Drift</code></td>
+                  <td><code>capacitor.config.ts</code>, <code>android/app/src/main/res/values/strings.xml</code></td>
+                </tr>
+                <tr>
+                  <td>Package / Application ID</td>
+                  <td><code>com.dragondrift.game</code></td>
+                  <td><code>capacitor.config.ts</code>, <code>android/app/build.gradle</code></td>
+                </tr>
+                <tr>
+                  <td>Version</td>
+                  <td><code>1.0.0</code> / <code>versionCode 1</code></td>
+                  <td><code>package.json</code>, <code>android/app/build.gradle</code></td>
+                </tr>
+                <tr>
+                  <td>Web Build Output</td>
+                  <td><code>dist/</code> → synced into Android assets</td>
+                  <td><code>android/app/src/main/assets/public/</code></td>
+                </tr>
+                <tr>
+                  <td>Release Output Format</td>
+                  <td>Android App Bundle (<code>.aab</code>)</td>
+                  <td><code>android/app/build/outputs/bundle/release/app-release.aab</code></td>
+                </tr>
+                <tr>
+                  <td>Firebase Project ID</td>
+                  <td><code>studio-3029299162-f3428</code></td>
+                  <td><code>firebase-applet-config.json</code></td>
+                </tr>
+                <tr>
+                  <td>Firestore Database ID</td>
+                  <td><code>ai-studio-dragondrift3-6de2cd2a-5196-46bc-a24c-f9bf532f94e6</code></td>
+                  <td><code>firebase-applet-config.json</code></td>
+                </tr>
+                <tr>
+                  <td>Synced Capacitor Plugins (5)</td>
+                  <td>AdMob <code>8.5.1</code>, App, Haptics, Splash Screen, Status Bar</td>
+                  <td><code>android/app/capacitor.build.gradle</code></td>
+                </tr>
+                <tr>
+                  <td>Game Content</td>
+                  <td>56 realms · 24 dragon coats · 42 cosmetics · optional perks every 50 lights</td>
+                  <td><code>src/game/</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout ok">
+            <strong class="callout-title">Note about this file</strong>
+            This handbook lives at <code>public/game-management-guide.html</code>, so you can open
+            it directly in any browser without running a server, or visit
+            <code>/game-management-guide.html</code> on the dev/web preview. It has no effect on
+            gameplay and contains no private passwords or secret keys. You can keep it for reference
+            or delete it from <code>public/</code> before a final public build if you prefer.
+          </div>
+        </section>
+
+        <!-- 02 -->
+        <section class="guide-section" id="keys">
+          <div class="section-header">
+            <h2>02. Keys &amp; Environment Variables</h2>
+            <p>Every variable and config file used by Dragon Drift, where each value goes, and whether it should stay secret.</p>
+          </div>
+
+          <h3>Web Build Variables (<code>.env</code> or shell env before <code>npm run build</code>)</h3>
+          <p>
+            Vite bakes variables starting with <code>VITE_</code> into the compiled JavaScript
+            inside <code>dist/</code> at build time. Always set them <strong>before</strong> running
+            <code>npm run android:sync</code>. Never commit a <code>.env</code> file with private
+            values; keep <code>.env.example</code> blank as a template.
+          </p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Variable</th>
+                  <th>Purpose</th>
+                  <th>Default / Example</th>
+                  <th>Where Used</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>VITE_ADS_ENABLED</code></td>
+                  <td>Master switch for all ads (<code>true</code> / <code>false</code>)</td>
+                  <td><code>true</code></td>
+                  <td><code>src/lib/adService.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>VITE_ADMOB_TESTING</code></td>
+                  <td>Forces Google test ads even if live IDs exist. Set <code>false</code> for Play Store production builds.</td>
+                  <td><code>true</code> in dev or when live IDs are missing</td>
+                  <td><code>src/lib/adService.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>VITE_ADMOB_BANNER_ID</code></td>
+                  <td>Live AdMob Banner <strong>Ad Unit ID</strong> (contains a slash <code>/</code>)</td>
+                  <td><code>ca-app-pub-XXXX/YYYY</code></td>
+                  <td><code>src/lib/adService.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>VITE_ADMOB_REWARDED_ID</code></td>
+                  <td>Live AdMob Rewarded Video <strong>Ad Unit ID</strong></td>
+                  <td><code>ca-app-pub-XXXX/YYYY</code></td>
+                  <td><code>src/lib/adService.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>VITE_ADMOB_INTERSTITIAL_ID</code></td>
+                  <td>Live AdMob Interstitial <strong>Ad Unit ID</strong></td>
+                  <td><code>ca-app-pub-XXXX/YYYY</code></td>
+                  <td><code>src/lib/adService.ts</code></td>
+                </tr>
+                <tr>
+                  <td><code>VITE_RECAPTCHA_SITE_KEY</code></td>
+                  <td>Optional Firebase App Check reCAPTCHA Enterprise site key</td>
+                  <td>Blank (disabled until set)</td>
+                  <td><code>src/lib/firebase.ts</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Android Build &amp; Signing Variables (Gradle / <code>android/keystore.properties</code>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Variable / Property</th>
+                  <th>Purpose</th>
+                  <th>Secret?</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>ADMOB_APP_ID</code></td>
+                  <td>Your live AdMob <strong>App ID</strong> (contains a tilde <code>~</code>, NOT a slash). Injected into <code>AndroidManifest.xml</code>. Defaults to Google's test App ID if omitted.</td>
+                  <td>No (public in manifest)</td>
+                </tr>
+                <tr>
+                  <td><code>storeFile</code> / <code>KEYSTORE_PATH</code></td>
+                  <td>Absolute path to your <code>dragon-drift-upload.jks</code> keystore file</td>
+                  <td>Keep path private</td>
+                </tr>
+                <tr>
+                  <td><code>storePassword</code> / <code>KEYSTORE_PASSWORD</code></td>
+                  <td>Password protecting the <code>.jks</code> keystore</td>
+                  <td><strong>Yes — never commit</strong></td>
+                </tr>
+                <tr>
+                  <td><code>keyAlias</code> / <code>KEY_ALIAS</code></td>
+                  <td>Alias name created inside the keystore (e.g. <code>dragon-drift</code>)</td>
+                  <td>Keep private</td>
+                </tr>
+                <tr>
+                  <td><code>keyPassword</code> / <code>KEY_PASSWORD</code></td>
+                  <td>Password protecting the key alias</td>
+                  <td><strong>Yes — never commit</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout warn">
+            <strong class="callout-title">How to rotate or update keys safely</strong>
+            <ul>
+              <li><strong>AdMob IDs:</strong> Update the env vars, run <code>npm run android:sync</code>, bump <code>versionCode</code>/<code>versionName</code>, and rebuild the <code>.aab</code> with <code>ADMOB_APP_ID</code>.</li>
+              <li><strong>Firebase client config:</strong> Replace <code>firebase-applet-config.json</code> (if migrating projects), double-check <code>firestoreDatabaseId</code>, then run <code>npm run android:sync</code>. Never edit <code>android/app/src/main/assets/public/</code> directly—it gets overwritten on every sync.</li>
+              <li><strong>Release keystore:</strong> Do <em>not</em> replace it casually. If lost or compromised, request an <strong>upload key reset</strong> inside Google Play Console (Setup → App signing).</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 03 -->
+        <section class="guide-section" id="admob">
+          <div class="section-header">
+            <h2>03. AdMob &amp; Live Ad IDs</h2>
+            <p>How to replace Google's built-in test ad IDs with your real AdMob IDs before going live on Google Play.</p>
+          </div>
+
+          <p>
+            The game automatically falls back to Google's official test IDs during development so
+            you never accidentally trigger invalid-traffic penalties while testing. Notice the
+            difference between an <strong>App ID</strong> (tilde <code>~</code>) and an
+            <strong>Ad Unit ID</strong> (slash <code>/</code>):
+          </p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Slot</th>
+                  <th>Google Test ID (Built-In Fallback)</th>
+                  <th>Where It Shows</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>AdMob App ID</td>
+                  <td><code>ca-app-pub-3940256099942544~3347511713</code></td>
+                  <td><code>AndroidManifest.xml</code> via Gradle <code>ADMOB_APP_ID</code></td>
+                </tr>
+                <tr>
+                  <td>Banner Ad Unit</td>
+                  <td><code>ca-app-pub-3940256099942544/6300978111</code></td>
+                  <td>Slim menu-only adaptive banner (hidden during active flight &amp; revive offer)</td>
+                </tr>
+                <tr>
+                  <td>Rewarded Ad Unit</td>
+                  <td><code>ca-app-pub-3940256099942544/5224354917</code></td>
+                  <td>Opt-in revives &amp; perk rewards</td>
+                </tr>
+                <tr>
+                  <td>Interstitial Ad Unit</td>
+                  <td><code>ca-app-pub-3940256099942544/1033173712</code></td>
+                  <td>Infrequent between-runs interstitial (cooldown-protected in <code>src/game/adPolicy.ts</code>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Production build commands with live AdMob IDs</h3>
+          <p>Run these on your local computer with JDK 21 and Android SDK 36 installed:</p>
+
+          <div class="code-block">
+            <div class="code-bar">
+              <span class="code-label">bash — sync web bundle with live ad unit IDs</span>
+              <button type="button" class="copy-btn">Copy</button>
+            </div>
+            <pre><code>VITE_ADS_ENABLED=true \
+VITE_ADMOB_TESTING=false \
+VITE_ADMOB_BANNER_ID=ca-app-pub-XXXXXXXXXXXXXXXX/1111111111 \
+VITE_ADMOB_REWARDED_ID=ca-app-pub-XXXXXXXXXXXXXXXX/2222222222 \
+VITE_ADMOB_INTERSTITIAL_ID=ca-app-pub-XXXXXXXXXXXXXXXX/3333333333 \
+npm run android:sync</code></pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-bar">
+              <span class="code-label">bash — build signed AAB with live AdMob App ID</span>
+              <button type="button" class="copy-btn">Copy</button>
+            </div>
+            <pre><code>cd android &amp;&amp; ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~9999999999 ./gradlew bundleRelease</code></pre>
+          </div>
+
+          <p>
+            You can also pass <code>-PADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~9999999999</code>
+            directly to Gradle. In your AdMob dashboard, make sure to publish your
+            <strong>app-ads.txt</strong> if you link a developer website, and create a
+            <strong>GDPR / UMP privacy message</strong> under Privacy &amp; messaging so EEA/UK
+            players see the consent form automatically.
+          </p>
+        </section>
+
+        <!-- 04 -->
+        <section class="guide-section" id="signing">
+          <div class="section-header">
+            <h2>04. Android Keystore &amp; Signing</h2>
+            <p>Generate your upload keystore once, store two offline backups, and wire it into Gradle without ever committing secrets.</p>
+          </div>
+
+          <ol class="steps">
+            <li class="step">
+              <div class="step-title">Step 1 — Generate your upload keystore (one time only)</div>
+              <p>Requires Java JDK 17–21 (<code>keytool</code>). Choose strong passwords and store the <code>.jks</code> file outside your git repository.</p>
+              <div class="code-block">
+                <div class="code-bar">
+                  <span class="code-label">bash</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>keytool -genkey -v \
+  -keystore ~/keystores/dragon-drift-upload.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias dragon-drift</code></pre>
+              </div>
+            </li>
+
+            <li class="step">
+              <div class="step-title">Step 2 — Configure <code>android/keystore.properties</code></div>
+              <p>Copy the example file and fill in your real path and passwords. This file is already gitignored in <code>android/.gitignore</code>.</p>
+              <div class="code-block">
+                <div class="code-bar">
+                  <span class="code-label">android/keystore.properties</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>storeFile=/absolute/path/to/dragon-drift-upload.jks
+storePassword=YOUR_STORE_PASSWORD
+keyAlias=dragon-drift
+keyPassword=YOUR_KEY_PASSWORD</code></pre>
+              </div>
+            </li>
+
+            <li class="step">
+              <div class="step-title">Step 3 — Back up the keystore safely</div>
+              <p>
+                Save a copy of <code>dragon-drift-upload.jks</code> plus the passwords and alias in
+                a password manager and an encrypted offline backup. Enable
+                <strong>Google Play App Signing</strong> when creating the app in Play Console so
+                Google protects the final distribution key and lets you reset your upload key if
+                your laptop is ever lost.
+              </p>
+            </li>
+          </ol>
+
+          <div class="callout danger">
+            <strong class="callout-title">Never commit secrets or keystores</strong>
+            Never upload <code>*.jks</code>, <code>*.keystore</code>,
+            <code>android/keystore.properties</code>, or a filled-in <code>.env</code> file to
+            GitHub. If you build in CI, supply <code>KEYSTORE_PATH</code>,
+            <code>KEYSTORE_PASSWORD</code>, <code>KEY_ALIAS</code>, and <code>KEY_PASSWORD</code>
+            as encrypted repository secrets—<code>android/app/build.gradle</code> supports both the
+            file and environment variables automatically.
+          </div>
+        </section>
+
+        <!-- 05 -->
+        <section class="guide-section" id="updates">
+          <div class="section-header">
+            <h2>05. Safe Updates &amp; Player Data</h2>
+            <p>Why Play Store updates keep every player's progress intact—and the four rules you must never break.</p>
+          </div>
+
+          <p>
+            Even though Dragon Drift is a web/canvas game packaged with Capacitor, Android preserves
+            the WebView's <code>localStorage</code>, IndexedDB, and app files automatically during
+            normal Play Store updates. Players only lose local data if they manually uninstall the
+            app, clear app storage, or if you break one of the four rules below:
+          </p>
+
+          <div class="rule-grid">
+            <div class="rule-card">
+              <h4>1. Keep the same Package ID</h4>
+              <p>
+                Leave <code>com.dragondrift.game</code> unchanged in both
+                <code>capacitor.config.ts</code> and <code>android/app/build.gradle</code>.
+                Changing it creates a completely different app on Play Store.
+              </p>
+            </div>
+            <div class="rule-card">
+              <h4>2. Use the same signing key</h4>
+              <p>
+                Every update must be signed with your original upload keystore. Android refuses to
+                update an installed app signed by a different key.
+              </p>
+            </div>
+            <div class="rule-card">
+              <h4>3. Do not change Capacitor's origin</h4>
+              <p>
+                Do not modify <code>server.androidScheme</code> or <code>server.hostname</code> in
+                <code>capacitor.config.ts</code>. The game uses the default
+                <code>https://localhost</code> origin; changing it starts an empty
+                <code>localStorage</code> bucket and makes old saves appear gone.
+              </p>
+            </div>
+            <div class="rule-card">
+              <h4>4. Keep <code>dd-*</code> keys backward-compatible</h4>
+              <p>
+                Never delete or rename keys in <code>src/game/storage.ts</code> without a one-time
+                migration. When adding new fields to JSON records, always provide safe defaults so
+                older saves load cleanly.
+              </p>
+            </div>
+          </div>
+
+          <h3>All Local Storage Keys (<code>src/game/storage.ts</code>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Data Stored</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>dd-best</code></td><td>Legacy high score (kept for backward compatibility)</td></tr>
+                <tr><td><code>dd-best-classic</code></td><td>Classic mode best score</td></tr>
+                <tr><td><code>dd-best-zen</code></td><td>Zen mode best score</td></tr>
+                <tr><td><code>dd-best-tail</code></td><td>Longest dragon tail length</td></tr>
+                <tr><td><code>dd-total-stars</code></td><td>Lifetime orbs / light earned</td></tr>
+                <tr><td><code>dd-orb-balance</code></td><td>Spendable spirit orb balance</td></tr>
+                <tr><td><code>dd-owned-skins</code></td><td>JSON array of owned dragon coat IDs</td></tr>
+                <tr><td><code>dd-cosmetics</code></td><td>JSON object of owned/equipped trails, charms, orb themes, skies, chimes, frames, ripples, daily chest state</td></tr>
+                <tr><td><code>dd-skin</code></td><td>Currently equipped dragon coat ID</td></tr>
+                <tr><td><code>dd-mode</code></td><td>Selected mode (<code>classic</code> or <code>zen</code>)</td></tr>
+                <tr><td><code>dd-mute</code></td><td>Audio mute flag (<code>1</code> or <code>0</code>)</td></tr>
+                <tr><td><code>dd-profile-name</code></td><td>Player display name</td></tr>
+                <tr><td><code>dd-portrait-id</code></td><td>Selected avatar portrait ID</td></tr>
+                <tr><td><code>dd-player-id</code></td><td>Assigned public Player ID (<code>DD-XXXXXX</code>)</td></tr>
+                <tr><td><code>dd-ad-pacing</code></td><td>JSON counters enforcing ad cooldowns and grace periods</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 06 -->
+        <section class="guide-section" id="release">
+          <div class="section-header">
+            <h2>06. Build &amp; Release Workflow</h2>
+            <p>Repeat this exact sequence every time you ship an update to Google Play.</p>
+          </div>
+
+          <ol class="steps">
+            <li class="step">
+              <div class="step-title">1. Run tests, type-check, and rules lint</div>
+              <div class="code-block">
+                <div class="code-bar">
+                  <span class="code-label">bash</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>npx tsx --test src/game/*.test.ts
+npm run lint
+npx eslint firestore.rules</code></pre>
+              </div>
+            </li>
+
+            <li class="step">
+              <div class="step-title">2. Bump version numbers before releasing</div>
+              <p>
+                Open <code>android/app/build.gradle</code> and increment
+                <strong><code>versionCode</code></strong> (must strictly increase on every upload,
+                e.g. <code>1 → 2</code>) and update <strong><code>versionName</code></strong> (e.g.
+                <code>"1.0.0" → "1.0.1"</code>). Update <code>"version"</code> in
+                <code>package.json</code> to match.
+              </p>
+            </li>
+
+            <li class="step">
+              <div class="step-title">3. Rebuild web assets and sync into Android</div>
+              <p>Include your live <code>VITE_*</code> AdMob variables on production releases (see Section 03).</p>
+              <div class="code-block">
+                <div class="code-bar">
+                  <span class="code-label">bash</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>npm run android:sync</code></pre>
+              </div>
+            </li>
+
+            <li class="step">
+              <div class="step-title">4. Build the signed Android App Bundle (<code>.aab</code>)</div>
+              <div class="code-block">
+                <div class="code-bar">
+                  <span class="code-label">bash</span>
+                  <button type="button" class="copy-btn">Copy</button>
+                </div>
+                <pre><code>cd android &amp;&amp; ADMOB_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY ./gradlew bundleRelease</code></pre>
+              </div>
+              <p>
+                Output file:
+                <code>android/app/build/outputs/bundle/release/app-release.aab</code>. (You can also
+                open Android Studio with <code>npm run android:open</code> and use
+                <em>Build → Generate Signed App Bundle / APK</em>.)
+              </p>
+            </li>
+
+            <li class="step">
+              <div class="step-title">5. Test as an in-place upgrade before promoting</div>
+              <p>
+                Upload to Play Console → <strong>Testing → Internal testing</strong> (or
+                <strong>Closed testing</strong> for new personal developer accounts), install the
+                update <em>directly over</em> the previous version without uninstalling, and confirm
+                orbs, high scores, coats, cosmetics, audio, back button, and ads all work properly.
+              </p>
+            </li>
+          </ol>
+
+          <p>Optional command to install a debug/release APK over an existing install via USB without wiping data:</p>
+          <div class="code-block">
+            <div class="code-bar">
+              <span class="code-label">bash</span>
+              <button type="button" class="copy-btn">Copy</button>
+            </div>
+            <pre><code>adb install -r path/to/app-release.apk</code></pre>
+          </div>
+        </section>
+
+        <!-- 07 -->
+        <section class="guide-section" id="firebase">
+          <div class="section-header">
+            <h2>07. Firebase &amp; Google Sign-In</h2>
+            <p>How cloud saves, Firestore rules, App Check, and Android WebView authentication behave.</p>
+          </div>
+
+          <ul>
+            <li><strong>Named database:</strong> Dragon Drift uses database ID <code>ai-studio-dragondrift3-6de2cd2a-5196-46bc-a24c-f9bf532f94e6</code> inside project <code>studio-3029299162-f3428</code> (never switch to <code>(default)</code> unless you migrate all collections).</li>
+            <li><strong>Long polling enabled:</strong> <code>src/lib/firebase.ts</code> sets <code>experimentalForceLongPolling: true</code> with a 15-second timeout so one-shot reads/writes do not stall behind proxy or iframe buffering.</li>
+            <li><strong>Firestore rules:</strong> Always validate changes with <code>npx eslint firestore.rules</code> before deploying. Schema reference is in <code>firebase-blueprint.json</code>.</li>
+            <li><strong>Account deletion:</strong> Supported directly in-app under <em>Profile → Delete account → Confirm Delete</em> (deletes leaderboard entries, cloud profile, and Firebase Auth account after re-authentication).</li>
+            <li><strong>Optional App Check:</strong> Set <code>VITE_RECAPTCHA_SITE_KEY</code> when building the web bundle to activate Firebase App Check automatically.</li>
+          </ul>
+
+          <div class="callout warn">
+            <strong class="callout-title">Important: Google Sign-In inside Android WebViews</strong>
+            On the web, <code>src/lib/onlineService.ts</code> uses Firebase's
+            <code>signInWithPopup(auth, googleProvider)</code>. Google blocks OAuth popups inside
+            embedded Android WebViews (returning <code>403: disallowed_useragent</code>). Before
+            relying on Google Sign-In in the Play Store build, either:
+            <ul>
+              <li>Add native Android Google Sign-In (e.g. <code>@capacitor-firebase/authentication</code>), place your <code>google-services.json</code> in <code>android/app/</code>, and add your upload + Play App Signing SHA-1 and SHA-256 fingerprints in Firebase Console.</li>
+              <li>Or ship v1.0.0 with offline/guest mode as the primary experience on Android and enable native cloud login in v1.1.0.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 08 -->
+        <section class="guide-section" id="playstore">
+          <div class="section-header">
+            <h2>08. Play Console &amp; Data Safety</h2>
+            <p>Quick reference for Play Console forms so your store declarations match the actual app code.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Play Console Section</th>
+                  <th>What to Enter / Use</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Store Listing Copy</td>
+                  <td>Ready in <code>store/PLAY_STORE_LISTING.md</code> (short &amp; full description)</td>
+                </tr>
+                <tr>
+                  <td>App Icon (512 × 512)</td>
+                  <td><code>store/assets/icon-512x512.png</code></td>
+                </tr>
+                <tr>
+                  <td>Feature Graphic (1024 × 500)</td>
+                  <td><code>store/assets/feature-graphic-1024x500.png</code></td>
+                </tr>
+                <tr>
+                  <td>Phone Screenshots (min 2)</td>
+                  <td>Capture on device/emulator: Title, Classic flight, Zen sunset, Shop &amp; Coats</td>
+                </tr>
+                <tr>
+                  <td>Privacy Policy URL</td>
+                  <td>Host <code>store/PRIVACY_POLICY.md</code> at a public HTTPS URL and paste it in App content</td>
+                </tr>
+                <tr>
+                  <td>Ads Declaration</td>
+                  <td><strong>Yes, my app contains ads</strong> (Google AdMob)</td>
+                </tr>
+                <tr>
+                  <td>Content Rating</td>
+                  <td>IARC: Everyone · mild fantasy storm clouds · no chat · no IAP · contains ads</td>
+                </tr>
+                <tr>
+                  <td>Data Safety: Collect/Share</td>
+                  <td><strong>Yes</strong> (encrypted in transit via HTTPS/TLS; in-app account deletion supported)</td>
+                </tr>
+                <tr>
+                  <td>Data Safety: Data Types</td>
+                  <td>Email address, User IDs, Display name (optional Google Sign-In); Game progress &amp; scores; Advertising ID / Device IDs (AdMob)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 09 -->
+        <section class="guide-section" id="files">
+          <div class="section-header">
+            <h2>09. Important Project Files</h2>
+            <p>Map of where every major setting and game system lives so you never hunt through folders.</p>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Path</th>
+                  <th>What It Controls</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>capacitor.config.ts</code></td><td>App ID, app name, splash screen, status bar, Android build options</td></tr>
+                <tr><td><code>android/app/build.gradle</code></td><td><code>versionCode</code>, <code>versionName</code>, signing config, <code>admobAppId</code> placeholder, R8 minification</td></tr>
+                <tr><td><code>android/app/proguard-rules.pro</code></td><td>R8 keep rules protecting Capacitor plugins, AdMob, and UMP consent SDKs</td></tr>
+                <tr><td><code>android/app/src/main/AndroidManifest.xml</code></td><td>Permissions (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>, <code>VIBRATE</code>, <code>AD_ID</code>), portrait lock, AdMob meta-data</td></tr>
+                <tr><td><code>android/app/src/main/java/com/dragondrift/game/MainActivity.java</code></td><td>Immersive fullscreen, screen keep-awake, cutout handling, WebView tuning</td></tr>
+                <tr><td><code>android/variables.gradle</code></td><td>Android SDK versions (<code>minSdk 24</code>, <code>compileSdk 36</code>, <code>targetSdk 36</code>)</td></tr>
+                <tr><td><code>src/game/storage.ts</code></td><td>All 15 <code>dd-*</code> local persistence keys and safe readers/writers</td></tr>
+                <tr><td><code>src/game/tasks.ts</code></td><td>Optional Quick Sparks &amp; Sky Trials perks (every 50 lights collected)</td></tr>
+                <tr><td><code>src/game/adPolicy.ts</code> &amp; <code>src/lib/adService.ts</code></td><td>Ad pacing rules, AdMob initialization, UMP consent, unit ID resolution</td></tr>
+                <tr><td><code>src/lib/firebase.ts</code> &amp; <code>src/lib/onlineService.ts</code></td><td>Firebase Auth, Firestore long polling, cloud saves, leaderboards, account deletion</td></tr>
+                <tr><td><code>firestore.rules</code> &amp; <code>firebase-blueprint.json</code></td><td>Security rules and database schema</td></tr>
+                <tr><td><code>store/PLAY_STORE_LISTING.md</code> &amp; <code>store/PRIVACY_POLICY.md</code></td><td>Store listing text, Data Safety answers, and Privacy Policy markdown</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 10 -->
+        <section class="guide-section" id="troubleshooting">
+          <div class="section-header">
+            <h2>10. Troubleshooting</h2>
+            <p>Quick fixes for the most common issues during building, syncing, and updating.</p>
+          </div>
+
+          <div class="faq">
+            <details>
+              <summary>Code changes don't show up in the Android app</summary>
+              <div class="faq-body">
+                <p>Android reads compiled files from <code>android/app/src/main/assets/public/</code>, not <code>src/</code>. Run <code>npm run android:sync</code> after every web change before building the APK/AAB.</p>
+              </div>
+            </details>
+            <details>
+              <summary>Play Console says versionCode has already been used</summary>
+              <div class="faq-body">
+                <p>Every upload—even to Internal testing—needs a strictly higher integer <code>versionCode</code> in <code>android/app/build.gradle</code> (e.g. change <code>1</code> to <code>2</code>).</p>
+              </div>
+            </details>
+            <details>
+              <summary>Real ads aren't showing (or test ads still appear)</summary>
+              <div class="faq-body">
+                <p>Double-check that you ran <code>npm run android:sync</code> with <code>VITE_ADMOB_TESTING=false</code> and all three <code>VITE_ADMOB_*_ID</code> values set (slash format <code>/</code>), and ran Gradle with <code>ADMOB_APP_ID</code> set (tilde format <code>~</code>). New AdMob units can also take a few hours to start filling.</p>
+              </div>
+            </details>
+            <details>
+              <summary>Release AAB crashes on launch or AdMob listener never fires</summary>
+              <div class="faq-body">
+                <p>Make sure <code>android/app/proguard-rules.pro</code> still keeps <code>com.getcapacitor.**</code>, <code>com.capacitorjs.plugins.**</code>, <code>com.getcapacitor.community.admob.**</code>, <code>com.google.android.gms.ads.**</code>, and <code>com.google.android.ump.**</code>, and inspect Logcat in Android Studio while running the release build.</p>
+              </div>
+            </details>
+            <details>
+              <summary>Players appear to lose their saves after an update</summary>
+              <div class="faq-body">
+                <p>Check that <code>capacitor.config.ts</code> did not change <code>androidScheme</code> or <code>hostname</code> (must stay default <code>https://localhost</code>), that <code>applicationId</code> is still <code>com.dragondrift.game</code>, and that none of the <code>dd-*</code> keys in <code>src/game/storage.ts</code> were renamed without migration.</p>
+              </div>
+            </details>
+            <details>
+              <summary>Firestore logs "client is offline" or 10-second timeout</summary>
+              <div class="faq-body">
+                <p>Verify the device has internet access, confirm <code>firebase-applet-config.json</code> still specifies the exact <code>firestoreDatabaseId</code>, and keep <code>experimentalForceLongPolling: true</code> enabled in <code>src/lib/firebase.ts</code>.</p>
+              </div>
+            </details>
+            <details>
+              <summary>Google Sign-In fails inside the Android app with disallowed_useragent</summary>
+              <div class="faq-body">
+                <p>Google blocks web popup OAuth inside Android WebViews. Switch to native Google Sign-In via <code>@capacitor-firebase/authentication</code> (with <code>google-services.json</code> and Play App Signing SHA-1/SHA-256 registered in Firebase) to support Google login natively on Android.</p>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- 11 -->
+        <section class="guide-section" id="checklist">
+          <div class="section-header">
+            <h2>11. Launch &amp; Update Checklist</h2>
+            <p>Track your pre-release progress right in this browser. Checkmarks are saved locally.</p>
+          </div>
+
+          <div class="checklist-toolbar">
+            <div class="checklist-status" id="checklistStatus">0 of 10 complete</div>
+            <button type="button" class="btn-secondary" id="resetChecklistBtn">Reset checklist</button>
+          </div>
+
+          <div class="checklist" id="checklist">
+            <label class="check-item"><input type="checkbox" data-id="c1" /><span>Generate <code>dragon-drift-upload.jks</code> and store two safe offline backups + passwords.</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c2" /><span>Create <code>android/keystore.properties</code> (verify it is gitignored and never committed).</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c3" /><span>Create live AdMob App ID and Banner, Rewarded, and Interstitial Ad Unit IDs (plus UMP GDPR message).</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c4" /><span>Run <code>npm run android:sync</code> with <code>VITE_ADMOB_TESTING=false</code> and all three live <code>VITE_ADMOB_*_ID</code> values.</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c5" /><span>Increment <code>versionCode</code> and <code>versionName</code> in <code>android/app/build.gradle</code> (and <code>package.json</code>).</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c6" /><span>Build signed <code>app-release.aab</code> with <code>ADMOB_APP_ID</code> set to your live App ID.</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c7" /><span>Host <code>store/PRIVACY_POLICY.md</code> at a public HTTPS URL and link it in Play Console.</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c8" /><span>Upload 512×512 icon, 1024×500 feature graphic, and at least 2 real phone screenshots.</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c9" /><span>Complete Ads declaration ("Yes, contains ads") and Data Safety form using Section 08.</span></label>
+            <label class="check-item"><input type="checkbox" data-id="c10" /><span>Install via Play Internal/Closed Testing over the previous build and verify saves, audio, haptics, and ads.</span></label>
+          </div>
+        </section>
+
+        <footer>
+          <span>Dragon Drift · com.dragondrift.game</span>
+          <span>Offline-ready reference · public/game-management-guide.html</span>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        // Print / Save PDF
+        var printBtn = document.getElementById('printBtn');
+        if (printBtn) {
+          printBtn.addEventListener('click', function () {
+            window.print();
+          });
+        }
+
+        // Copy buttons on code blocks
+        var copyButtons = document.querySelectorAll('.copy-btn');
+        copyButtons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var block = btn.closest('.code-block');
+            var code = block ? block.querySelector('pre') : null;
+            if (!code) return;
+            var text = code.textContent || '';
+            var markCopied = function () {
+              var prev = btn.textContent;
+              btn.textContent = 'Copied';
+              window.setTimeout(function () {
+                btn.textContent = prev || 'Copy';
+              }, 1400);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(markCopied).catch(function () {
+                fallbackCopy(text, markCopied);
+              });
+            } else {
+              fallbackCopy(text, markCopied);
+            }
+          });
+        });
+
+        function fallbackCopy(text, done) {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            done();
+          } catch (e) {
+            // Ignore clipboard errors in restricted contexts
+          }
+          document.body.removeChild(ta);
+        }
+
+        // Search / filter sections
+        var searchInput = document.getElementById('guideSearch');
+        var searchMeta = document.getElementById('searchMeta');
+        var emptySearch = document.getElementById('emptySearch');
+        var sections = Array.prototype.slice.call(document.querySelectorAll('section.guide-section'));
+        var tocLinks = Array.prototype.slice.call(document.querySelectorAll('#tocList a'));
+
+        if (searchInput) {
+          searchInput.addEventListener('input', function () {
+            var query = searchInput.value.trim().toLowerCase();
+            var visible = 0;
+            sections.forEach(function (sec) {
+              var match = !query || (sec.textContent || '').toLowerCase().indexOf(query) !== -1;
+              sec.classList.toggle('is-hidden', !match);
+              if (match) visible += 1;
+            });
+            if (searchMeta) {
+              searchMeta.textContent = query ? visible + ' of ' + sections.length + ' sections' : '';
+            }
+            if (emptySearch) {
+              emptySearch.classList.toggle('visible', query.length > 0 && visible === 0);
+            }
+          });
+        }
+
+        // Active TOC highlighting on scroll
+        if ('IntersectionObserver' in window && tocLinks.length > 0) {
+          var observer = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (entry) {
+                if (entry.isIntersecting) {
+                  var id = entry.target.getAttribute('id');
+                  tocLinks.forEach(function (link) {
+                    link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+                  });
+                }
+              });
+            },
+            { rootMargin: '-20% 0px -65% 0px', threshold: 0 }
+          );
+          sections.forEach(function (sec) {
+            observer.observe(sec);
+          });
+        }
+
+        // Persistent interactive checklist
+        var STORAGE_KEY = 'dd-guide-checklist-v1';
+        var checkboxes = Array.prototype.slice.call(
+          document.querySelectorAll('#checklist input[type="checkbox"]')
+        );
+        var statusEl = document.getElementById('checklistStatus');
+        var resetBtn = document.getElementById('resetChecklistBtn');
+
+        function loadState() {
+          try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+          } catch (e) {
+            return {};
+          }
+        }
+
+        function saveState(state) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {
+            // Ignore storage errors
+          }
+        }
+
+        function updateStatus() {
+          var done = 0;
+          checkboxes.forEach(function (cb) {
+            var label = cb.closest('.check-item');
+            if (label) label.classList.toggle('checked', cb.checked);
+            if (cb.checked) done += 1;
+          });
+          if (statusEl) {
+            statusEl.textContent = done + ' of ' + checkboxes.length + ' complete';
+          }
+        }
+
+        var saved = loadState();
+        checkboxes.forEach(function (cb) {
+          var id = cb.getAttribute('data-id');
+          if (id && saved[id]) cb.checked = true;
+          cb.addEventListener('change', function () {
+            var next = loadState();
+            if (id) next[id] = cb.checked;
+            saveState(next);
+            updateStatus();
+          });
+        });
+        updateStatus();
+
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function () {
+            checkboxes.forEach(function (cb) {
+              cb.checked = false;
+            });
+            saveState({});
+            updateStatus();
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>
