@@ -2,7 +2,7 @@ import { AvatarFrameId } from '../game/cosmetics';
 import { PortraitId } from '../game/portraits';
 import { getSkinById } from '../game/rules';
 import { DragonSkinId, GameMode } from '../game/types';
-import { HelpIcon, MuteIcon, OrbGlyph, ShopGlyph, StoryIcon, TitleCrest, TrophyGlyph } from './DragonEmblem';
+import { HelpIcon, MuteIcon, OrbGlyph, ShopGlyph, TitleCrest, TrophyGlyph } from './DragonEmblem';
 import { ProfileAvatar } from './ProfileAvatar';
 
 interface TitleOverlayProps {
@@ -22,7 +22,6 @@ interface TitleOverlayProps {
   onOpenLeaderboard: () => void;
   onOpenProfile: () => void;
   onOpenGuide: () => void;
-  onOpenStory: () => void;
   onToggleMute: () => void;
   bannerOffsetPx?: number;
 }
@@ -44,7 +43,6 @@ export function TitleOverlay({
   onOpenLeaderboard,
   onOpenProfile,
   onOpenGuide,
-  onOpenStory,
   onToggleMute,
   bannerOffsetPx = 0,
 }: TitleOverlayProps) {
@@ -60,7 +58,7 @@ export function TitleOverlay({
         paddingRight: 'max(14px, var(--safe-right))',
       }}
     >
-      <div className="w-full max-w-[960px] flex-1 min-h-0 flex flex-col items-center justify-between">
+      <div className="w-full max-w-[1160px] flex-1 min-h-0 flex flex-col items-center justify-between">
         {/* Top Bar: Lacquered profile medallion on left, Orb purse + Ranks + Audio on right */}
         <div className="w-full flex items-center justify-between gap-2 shrink-0 title-enter">
           <button
@@ -69,7 +67,7 @@ export function TitleOverlay({
               e.currentTarget.blur();
               onOpenProfile();
             }}
-            className="pointer-events-auto lacquer-button min-h-[44px] pl-1.5 pr-2.5 sm:pr-3 rounded-2xl flex items-center gap-2 cursor-pointer max-w-[144px] sm:max-w-[186px] min-w-0 focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
+            className="pointer-events-auto lacquer-button min-h-[44px] pl-1.5 pr-3 rounded-2xl flex items-center gap-2 cursor-pointer max-w-[186px] min-w-0 focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
             aria-label="Open player profile"
           >
             <ProfileAvatar portraitId={portraitId} frameId={frameId} size="xs" highlighted={signedIn} />
@@ -91,7 +89,7 @@ export function TitleOverlay({
             </div>
           </button>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={(e) => {
@@ -99,9 +97,9 @@ export function TitleOverlay({
                 onOpenCoats();
               }}
               aria-label={`Spirit orbs balance: ${orbBalance}. Open Dragon Shop`}
-              className="pointer-events-auto lacquer-button min-h-[44px] pl-2 pr-2.5 sm:pl-2.5 sm:pr-3 rounded-2xl flex items-center gap-1 sm:gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
+              className="pointer-events-auto lacquer-button min-h-[44px] pl-2.5 pr-3 rounded-2xl flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
             >
-              <OrbGlyph className="w-4 h-4 shrink-0" />
+              <OrbGlyph className="w-4 h-4" />
               <span className="text-xs font-bold tabular-nums text-[#fff6e5]">
                 {orbBalance}
               </span>
@@ -115,23 +113,9 @@ export function TitleOverlay({
                 e.currentTarget.blur();
                 onOpenLeaderboard();
               }}
-              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
+              className="pointer-events-auto lacquer-button w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
             >
               <TrophyGlyph className="w-[18px] h-[18px]" />
-            </button>
-
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="title-story-btn"
-              aria-label="Watch story prologue"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onOpenStory();
-              }}
-              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
-            >
-              <StoryIcon />
             </button>
 
             <button
@@ -143,7 +127,7 @@ export function TitleOverlay({
                 e.currentTarget.blur();
                 onOpenGuide();
               }}
-              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
+              className="pointer-events-auto lacquer-button w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
             >
               <HelpIcon />
             </button>
@@ -156,7 +140,7 @@ export function TitleOverlay({
                 e.currentTarget.blur();
                 onToggleMute();
               }}
-              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
+              className="pointer-events-auto lacquer-button w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
             >
               <MuteIcon muted={muted} />
             </button>
@@ -191,10 +175,25 @@ export function TitleOverlay({
           {/* Handcrafted mode tablet + Dragon Shop plaque */}
           <div className="flex items-center justify-center gap-2.5 w-full">
             <div
-              className="silk-well flex items-center p-1 rounded-2xl flex-1"
+              className="silk-well mode-switch-track relative grid grid-cols-2 items-center p-1 rounded-2xl flex-1"
               role="tablist"
               aria-label="Flight mode"
             >
+              <span
+                aria-hidden="true"
+                className={`mode-switch-thumb ${mode === 'zen' ? 'is-zen' : ''}`}
+              >
+                <span
+                  className={`mode-switch-layer mode-switch-brass ${
+                    mode === 'classic' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+                <span
+                  className={`mode-switch-layer mode-switch-jade ${
+                    mode === 'zen' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              </span>
               {(['classic', 'zen'] as const).map((m) => {
                 const active = mode === m;
                 return (
@@ -204,11 +203,11 @@ export function TitleOverlay({
                     role="tab"
                     aria-selected={active}
                     onClick={() => onModeChange(m)}
-                    className={`short-mode-btn flex-1 min-h-[40px] sm:min-h-[42px] px-3 rounded-xl text-sm font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`short-mode-btn mode-switch-btn relative z-10 min-h-[40px] sm:min-h-[42px] px-3 rounded-xl text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#fff6e0] ${
                       active
                         ? m === 'zen'
-                          ? 'jade-cta'
-                          : 'brass-cta'
+                          ? 'text-[#0b261e]'
+                          : 'text-[#221329]'
                         : 'text-[#fff0d8]/82 hover:text-[#fff8ec]'
                     }`}
                   >

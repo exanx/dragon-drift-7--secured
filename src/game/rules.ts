@@ -178,6 +178,22 @@ export function computePlayfieldOriginX(worldWidth: number): number {
   return Math.max(0, (worldWidth - CANONICAL_PLAY_WIDTH) * 0.5);
 }
 
+/** Shared idle vertical position for the hero dragon on the start screen. */
+export function computeTitleDragonY(worldWidth: number, sceneryTick: number): number {
+  if (worldWidth > 540) {
+    return (
+      WORLD_HEIGHT * 0.51 +
+      Math.sin(sceneryTick * 0.028) * 14 +
+      Math.sin(sceneryTick * 0.056) * 4
+    );
+  }
+  return (
+    WORLD_HEIGHT * 0.43 +
+    Math.sin(sceneryTick * 0.028) * 26 +
+    Math.sin(sceneryTick * 0.056) * 5
+  );
+}
+
 export interface ViewportLayout {
   viewScale: number;
   worldWidth: number;

@@ -29,6 +29,7 @@ import {
   applyRunRecordUpdate,
   computeDragonX,
   computePlayfieldOriginX,
+  computeTitleDragonY,
   computeViewportLayout,
   createInitialState,
   getDifficultyParams,
@@ -279,7 +280,7 @@ export class DragonEngine {
     const prevPhase = this.phase;
     const prevY =
       prevPhase === 'title'
-        ? WORLD_HEIGHT * 0.44 + Math.sin(this.sceneryTick * 0.028) * 26 + Math.sin(this.sceneryTick * 0.056) * 6
+        ? computeTitleDragonY(this.worldWidth, this.sceneryTick)
         : this.sim.y;
     const canonicalWorldDragonX = computePlayfieldOriginX(this.worldWidth) + computeDragonX(CANONICAL_PLAY_WIDTH);
     const prevX = prevPhase === 'title' ? this.worldWidth * 0.5 : canonicalWorldDragonX;
@@ -413,8 +414,7 @@ export class DragonEngine {
       computeDragonX(CANONICAL_PLAY_WIDTH) +
       this.dragonGlideX;
     const prevY = this.sim.y + this.dragonGlideY;
-    const titleY =
-      WORLD_HEIGHT * 0.44 + Math.sin(this.sceneryTick * 0.028) * 26 + Math.sin(this.sceneryTick * 0.056) * 6;
+    const titleY = computeTitleDragonY(this.worldWidth, this.sceneryTick);
     this.dragonGlideX = prevX - this.worldWidth * 0.5;
     this.dragonGlideY = prevY - titleY;
 

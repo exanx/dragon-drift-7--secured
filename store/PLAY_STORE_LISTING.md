@@ -13,19 +13,21 @@
 
 ### Full Description
 
-Soar peacefully through shifting celestial skies in **Dragon Drift** — a serene, one-button arcade flight game crafted for effortless mobile play.
+Cast down from the Jade Throne by eight rebellious dragon tribes, the exiled Emperor Dragon must gather the shattered pieces of the sacred Dragon Pearl and reclaim the skies in **Dragon Drift** — a serene, one-button arcade flight game crafted for effortless mobile play in both portrait and landscape.
 
 Hold anywhere to rise on the wind. Release to glide downward. Collect luminous spirit orbs in amber, lotus rose, and jade mint, chain matching trios for **Harmony** bursts, catch golden festival lanterns, take on optional **Quick Sparks** & **Sky Trials**, and grow a majestic celestial dragon across 48 alternating cultural and natural realms.
 
 **Features**
-- **Pure one-button flight**: Smooth, responsive touch controls with subtle native haptics.
-- **Classic & Zen modes**: Dodge mist, thunder, and gale clouds in Classic mode (with progressive Oni formations past 150 Light), or unwind endlessly in serene Zen Flight.
+- **Animated Chinese mythology prologue**: Begin your journey with a 4-chapter live-animated story prologue featuring the Emperor Dragon, the shattered Dragon Pearl, and the eight rebel tribes — with manual Next pacing, synced pentatonic chimes, and replay anytime from **How to Play**.
+- **Pure one-button flight**: Smooth, responsive touch controls with subtle native haptics, paired with a clean HUD showing your live Light score and Tail length with compact Best records tucked right underneath.
+- **Classic & Zen modes with 8 Oni dragon tribes**: Dodge Scout, Enraged, and Swift ambush dragons from eight dark jewel-toned tribes (indigo, crimson, teal, emerald, plum, bronze, cobalt, and rose) — each designed as soft, glowing serpentine spirits with unique horns, crests, wings, and tail shapes — or unwind endlessly in serene Zen Flight.
 - **48 shifting realms & full day-night cycle**: Glide past pagodas, misty valleys, volcanic calderas, bamboo forests, alpine peaks, dunes, and moonlit oceans as sun and moon trace real arcs overhead.
 - **Harmony trios, lanterns & Sky Pearls**: Match 3 orbs of the same color for bonus Light, grab floating lanterns for +3 Light, and catch Sky Pearls to pull nearby orbs and restore hearts.
 - **Optional Quick Sparks & Sky Trials**: Every 50 lights collected, enjoy optional streak-based perks like bonus Light, speed boosts, slow-mo pulses, orb magnets, shields, and double orb value — or simply ignore them and fly at your own pace.
-- **24 dragon coats & 42 cosmetics**: Unlock 10 Classic and 14 Mythic dragon coats plus customizable flight trails, tail charms, orb themes, skies, chime packs, avatar frames, and ripple styles.
-- **Procedural pentatonic soundtrack**: Warm guzheng-, taiko-, and celesta-inspired audio reacts to every pickup, combo, and cloud hit.
-- **Play offline or sync globally**: No account required to play. Optionally sign in with Google to save your progress to the cloud and compete on daily, weekly, monthly, and all-time Light and Tail leaderboards.
+- **24 dragon coats & 42 cosmetics**: Unlock 10 Classic and 14 Mythic dragon coats plus customizable flight trails, tail charms, orb themes, skies, chime packs, avatar frames, and ripple styles in a clear, guided Dragon Shop with short category notes.
+- **Designed for portrait & landscape**: Play comfortably on phones and tablets in either orientation, with wider open-sky HUD spacing, slimmer story narration, and two-column landscape layouts for the Shop, How to Play, Leaderboard, Profile, and menus.
+- **Procedural pentatonic soundtrack**: Warm guzheng-, taiko-, and celesta-inspired audio reacts to every pickup, combo, story moment, and Oni encounter.
+- **Play offline or sync globally**: No account required to play. Optionally sign in with Google to save your progress to the cloud and compete on integrity-protected daily, weekly, monthly, and all-time Light and Tail leaderboards.
 
 ## Google Play Console Assets Checklist
 
@@ -33,7 +35,7 @@ Hold anywhere to rise on the wind. Release to glide downward. Collect luminous s
 - [x] **Feature Graphic (1024 × 500 PNG)**: `store/assets/feature-graphic-1024x500.png`
 - [x] **Adaptive Launcher Icons** (`mipmap-mdpi` through `mipmap-xxxhdpi` + round + foreground): generated in `android/app/src/main/res/`
 - [x] **Splash Screens** (portrait & landscape, `mdpi` through `xxxhdpi`): generated in `android/app/src/main/res/`
-- [ ] **Phone Screenshots (min 2, 16:9 or 9:16)**: capture live gameplay screens on Android emulator/device (Title screen, Classic flight with Harmony combo, Zen realm sunset, Shop & Coats modal)
+- [ ] **Phone Screenshots (min 2, 16:9 or 9:16)**: capture live gameplay screens on Android emulator/device (Animated story prologue slide with the 8 tribes, Title screen, Classic flight with jewel-toned Oni & Harmony combo, Zen realm sunset, Shop & Coats modal in portrait or two-column landscape)
 - [ ] **Privacy Policy URL**: host `store/PRIVACY_POLICY.md` at a public HTTPS URL and paste into Play Console → App content → Privacy policy
 - [ ] **Ads Declaration**: Play Console → App content → Ads → **Yes, my app contains ads**
 - [ ] **Account Deletion URL / Flow**: Confirm in Play Console Data Safety that account deletion is available in-app (**Profile → Delete account → Confirm Delete**)

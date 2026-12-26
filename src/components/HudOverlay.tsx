@@ -40,8 +40,8 @@ export function HudOverlay({
       }}
     >
       {/* Top Perimeter Clusters + Task Pill */}
-      <div className="w-full max-w-[1040px] flex flex-col gap-2">
-        <div className="w-full flex items-start justify-between gap-3">
+      <div className="w-full max-w-[1240px] flex flex-col gap-2">
+        <div className="hud-top-row w-full flex items-start justify-between gap-3">
           {/* Left: Light score, Best, Hearts / Zen Flight & Harmony sockets */}
           <div className="flex flex-col gap-1.5 min-w-0">
             <div className="flex flex-col gap-0.5">
@@ -111,6 +111,83 @@ export function HudOverlay({
             </div>
           </div>
 
+          {/* Center inline slot shown in short landscape to keep playable sky tall */}
+          <div className="hud-perk-desktop hidden flex-col items-center gap-1 pt-0.5 min-w-0 justify-self-center">
+            {task && (
+              <div
+                className="relative overflow-hidden rounded-full px-2.5 py-1 flex items-center gap-1.5 max-w-[320px] transition-all duration-200"
+                style={
+                  isTrial
+                    ? {
+                        background:
+                          'linear-gradient(180deg, rgba(58, 38, 16, 0.92) 0%, rgba(28, 18, 38, 0.94) 100%)',
+                        border: task.resetFlashTicks
+                          ? '1px solid rgba(255, 138, 152, 0.9)'
+                          : '1.25px solid rgba(255, 217, 120, 0.84)',
+                        opacity: Math.max(0.55, Math.min(1, task.expiresTicks / 120)),
+                      }
+                    : {
+                        background:
+                          'linear-gradient(180deg, rgba(28, 34, 56, 0.88) 0%, rgba(15, 19, 36, 0.92) 100%)',
+                        border: task.resetFlashTicks
+                          ? '1px solid rgba(255, 146, 160, 0.82)'
+                          : '1px solid rgba(226, 236, 250, 0.56)',
+                        opacity: Math.max(0.55, Math.min(1, task.expiresTicks / 120)),
+                      }
+                }
+              >
+                {isTrial ? (
+                  <Star className="w-3 h-3 shrink-0 fill-[#ffd978] text-[#fff2c2]" />
+                ) : (
+                  <Zap className="w-3 h-3 shrink-0 fill-[#f1f6ff] text-[#ffffff]" />
+                )}
+                <span className={`text-[11px] font-semibold leading-none whitespace-nowrap truncate ${isTrial ? 'text-[#fff0c2]' : 'text-[#f2f6ff]'}`}>
+                  {task.shortPrompt}
+                </span>
+                <span className={`text-[11px] font-bold tabular-nums leading-none pl-1.5 border-l ${isTrial ? 'text-[#ffd978] border-[#ffd98a]/35' : 'text-[#ffffff] border-white/25'}`}>
+                  {formatTaskProgress(task)}
+                </span>
+                <span className={`inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums leading-none pl-1 border-l ${isTrial ? 'text-[#ffe6a8]/70 border-[#ffd98a]/25' : 'text-white/60 border-white/20'}`}>
+                  {Math.max(1, Math.ceil(task.expiresTicks / 60))}s
+                </span>
+                <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-white/10">
+                  <span
+                    className="block h-full origin-left transition-transform duration-150"
+                    style={{
+                      transform: `scaleX(${taskRatio})`,
+                      background: isTrial
+                        ? 'linear-gradient(90deg, #e5a93c 0%, #fff0b3 100%)'
+                        : 'linear-gradient(90deg, #b8cce6 0%, #ffffff 100%)',
+                    }}
+                  />
+                </span>
+              </div>
+            )}
+            {hud.taskToast && (
+              <div
+                className="rounded-full px-2.5 py-0.5 flex items-center gap-1 text-[10px] font-semibold hud-text-shadow whitespace-nowrap"
+                style={
+                  hud.taskToast.tier === 'trial'
+                    ? { background: 'rgba(56, 36, 12, 0.78)', border: '1px solid rgba(255, 217, 120, 0.65)', color: '#ffe9a8' }
+                    : { background: 'rgba(28, 36, 58, 0.76)', border: '1px solid rgba(226, 236, 250, 0.5)', color: '#f2f7ff' }
+                }
+              >
+                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                <span>{hud.taskToast.title} · {hud.taskToast.reward}</span>
+              </div>
+            )}
+            {hud.tierToast && (
+              <div
+                className="rounded-full px-2.5 py-0.5 flex items-center gap-1 text-[10px] font-semibold tabular-nums hud-text-shadow whitespace-nowrap"
+                style={{ background: 'rgba(38, 16, 22, 0.8)', border: '1px solid rgba(235, 132, 92, 0.62)', color: '#ffe8cc' }}
+              >
+                <span className="text-[#ffd98a]">{hud.tierToast.score.toLocaleString()}</span>
+                <span aria-hidden="true" className="text-[#ffe6bc]/45">·</span>
+                <span>{hud.tierToast.label}</span>
+              </div>
+            )}
+          </div>
+
           {/* Right: Tail counter with sculpted brass gauge + 44x44px lacquer medallions */}
           <div className="flex items-start gap-2 shrink-0">
             <div className="flex flex-col items-end justify-center pt-0.5 pr-1.5">
@@ -172,7 +249,7 @@ export function HudOverlay({
         </div>
 
         {/* Active Optional Perk Pill — Silver/White for 50-light Spark perks, Glowing Gold for 100-light Trial perks */}
-        <div className="w-full flex flex-col items-center gap-1.5 min-h-[28px]">
+        <div className="hud-perk-stacked w-full flex flex-col items-center gap-1.5 min-h-[28px]">
           {task && (
             <div
               data-testid={isTrial ? 'hud-trial-pill' : 'hud-spark-pill'}

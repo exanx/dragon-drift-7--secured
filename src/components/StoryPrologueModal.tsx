@@ -267,7 +267,7 @@ export function StoryPrologueModal({
 
       {/* Top minimal chrome: quiet chapter label + Skip (replay only) + Audio toggle */}
       <div
-        className="relative z-[5] flex items-center justify-between gap-3 w-full max-w-[960px] mx-auto"
+        className="relative z-[5] flex items-center justify-between gap-3 w-full max-w-[1160px] mx-auto"
         style={{
           paddingTop: 'max(14px, var(--safe-top))',
           paddingLeft: 'max(16px, var(--safe-left))',
@@ -306,14 +306,14 @@ export function StoryPrologueModal({
 
       {/* Bottom lacquered legend card */}
       <div
-        className="relative z-[5] w-full max-w-[540px] mx-auto"
+        className="story-card-wrap relative z-[5] w-full max-w-[540px] mx-auto"
         style={{
           paddingBottom: 'max(18px, var(--safe-bottom))',
           paddingLeft: 'max(14px, var(--safe-left))',
           paddingRight: 'max(14px, var(--safe-right))',
         }}
       >
-        <div className="lacquer-panel relative rounded-3xl px-5 pt-4 pb-4">
+        <div className="story-card-panel lacquer-panel relative rounded-3xl px-5 pt-4 pb-4">
           <PlaqueCorners />
 
           <div
@@ -327,7 +327,7 @@ export function StoryPrologueModal({
             >
               {slide.title}
             </h2>
-            <p className="mt-1.5 text-sm sm:text-[15px] leading-relaxed text-[#ffe9cc]/90 min-h-[66px] sm:min-h-[54px]">
+            <p className="story-card-body mt-1.5 text-sm sm:text-[15px] leading-relaxed text-[#ffe9cc]/90 min-h-[66px] sm:min-h-[54px]">
               {slide.body}
             </p>
           </div>

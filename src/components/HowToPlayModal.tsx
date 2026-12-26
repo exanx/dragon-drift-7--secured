@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CloseIcon, PlaqueCorners, ScrollDivider, SealStamp } from './DragonEmblem';
+import { CloseIcon, PlaqueCorners, ScrollDivider, SealStamp, StoryIcon } from './DragonEmblem';
 
 interface GuideStep {
   seal: string;
@@ -190,6 +190,7 @@ interface HowToPlayModalProps {
   closing?: boolean;
   onComplete: () => void;
   onClose: () => void;
+  onReplayStory?: () => void;
   bannerOffsetPx?: number;
 }
 
@@ -198,6 +199,7 @@ export function HowToPlayModal({
   closing = false,
   onComplete,
   onClose,
+  onReplayStory,
   bannerOffsetPx = 0,
 }: HowToPlayModalProps) {
   const [stepIndex, setStepIndex] = useState(0);
@@ -239,7 +241,7 @@ export function HowToPlayModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="guide-title"
-        className={`lacquer-panel short-modal-card w-full max-w-[366px] rounded-3xl px-5 py-5 sm:px-6 sm:py-6 text-center max-h-full overflow-y-auto scroll-lacquer ${
+        className={`guide-card lacquer-panel short-modal-card w-full max-w-[366px] rounded-3xl px-5 py-5 sm:px-6 sm:py-6 text-center max-h-full overflow-y-auto scroll-lacquer ${
           closing ? 'card-exit' : 'card-enter'
         }`}
         onClick={(e) => e.stopPropagation()}
@@ -273,84 +275,101 @@ export function HowToPlayModal({
             )}
           </div>
 
-          {/* Minimal hairline step indicator */}
-          <div className="w-full grid grid-cols-3 gap-1.5 mb-3.5" aria-hidden="true">
-            {GUIDE_STEPS.map((_, idx) => (
-              <span
-                key={idx}
-                className="h-[3px] rounded-full transition-opacity duration-200"
-                style={{
-                  background:
-                    idx <= stepIndex
-                      ? 'linear-gradient(90deg, #e5b864 0%, #ffe29e 100%)'
-                      : 'rgba(255, 232, 194, 0.16)',
-                }}
-              />
-            ))}
-          </div>
+          {/* Responsive portrait stack / landscape two-column split */}
+          <div className="guide-body-layout w-full flex flex-col items-center">
+            <div className="guide-art-col w-full flex flex-col items-center">
+              {/* Minimal hairline step indicator */}
+              <div className="w-full grid grid-cols-3 gap-1.5 mb-3.5" aria-hidden="true">
+                {GUIDE_STEPS.map((_, idx) => (
+                  <span
+                    key={idx}
+                    className="h-[3px] rounded-full transition-opacity duration-200"
+                    style={{
+                      background:
+                        idx <= stepIndex
+                          ? 'linear-gradient(90deg, #e5b864 0%, #ffe29e 100%)'
+                          : 'rgba(255, 232, 194, 0.16)',
+                    }}
+                  />
+                ))}
+              </div>
 
-          {/* Vector illustration well */}
-          <div className="silk-well w-full rounded-2xl p-1.5 overflow-hidden">
-            {step.renderArt()}
-          </div>
+              {/* Vector illustration well */}
+              <div className="silk-well w-full rounded-2xl p-1.5 overflow-hidden">
+                {step.renderArt()}
+              </div>
+            </div>
 
-          <div className="mt-4 flex flex-col items-center">
-            <SealStamp label={step.seal} className="short-modal-seal mb-2 w-7 h-7" />
-            <h2
-              id="guide-title"
-              className="text-2xl font-bold text-[#fff6e5]"
-              style={{ fontFamily: 'var(--font-display)', textWrap: 'balance' }}
-            >
-              {step.title}
-            </h2>
-            <p className="mt-0.5 text-xs font-semibold text-[#ffd98a]/90">
-              {step.subtitle}
-            </p>
-            <p className="mt-2.5 text-xs sm:text-[13px] text-[#ffe6bc]/84 leading-relaxed max-w-[290px]">
-              {step.body}
-            </p>
-            <p className="mt-2.5 text-[11px] font-medium text-[#9ef0e4]/90">
-              {step.controls}
-            </p>
-          </div>
-
-          <ScrollDivider className="w-full mt-4" />
-
-          {/* Navigation buttons */}
-          <div className="mt-4 w-full flex items-center gap-2.5">
-            {!isFirst && (
-              <button
-                type="button"
-                data-testid="guide-back-btn"
-                onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
-                className="lacquer-button min-h-[48px] px-4 rounded-2xl text-sm font-semibold text-[#fff2db] cursor-pointer whitespace-nowrap"
+            <div className="guide-text-col mt-4 w-full flex flex-col items-center">
+              <SealStamp label={step.seal} className="short-modal-seal mb-2 w-7 h-7" />
+              <h2
+                id="guide-title"
+                className="text-2xl font-bold text-[#fff6e5]"
+                style={{ fontFamily: 'var(--font-display)', textWrap: 'balance' }}
               >
-                Back
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid={isLast ? 'guide-finish-btn' : 'guide-next-btn'}
-              onClick={() => {
-                if (isLast) {
-                  if (mode === 'onboarding') {
-                    onComplete();
-                  } else {
-                    onClose();
-                  }
-                } else {
-                  setStepIndex((i) => Math.min(GUIDE_STEPS.length - 1, i + 1));
-                }
-              }}
-              className="vermilion-cta flex-1 min-h-[48px] px-5 rounded-2xl text-base font-bold cursor-pointer whitespace-nowrap"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              {isLast
-                ? mode === 'onboarding'
-                  ? 'Start Flight'
-                  : 'Got it'
-                : 'Next'}
-            </button>
+                {step.title}
+              </h2>
+              <p className="mt-0.5 text-xs font-semibold text-[#ffd98a]/90">
+                {step.subtitle}
+              </p>
+              <p className="mt-2.5 text-xs sm:text-[13px] text-[#ffe6bc]/84 leading-relaxed max-w-[300px]">
+                {step.body}
+              </p>
+              <p className="mt-2.5 text-[11px] font-medium text-[#9ef0e4]/90">
+                {step.controls}
+              </p>
+
+              <ScrollDivider className="guide-divider-portrait w-full mt-4" />
+
+              {/* Navigation buttons */}
+              <div className="mt-4 w-full flex items-center gap-2.5">
+                {!isFirst && (
+                  <button
+                    type="button"
+                    data-testid="guide-back-btn"
+                    onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+                    className="lacquer-button min-h-[46px] px-4 rounded-2xl text-sm font-semibold text-[#fff2db] cursor-pointer whitespace-nowrap"
+                  >
+                    Back
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid={isLast ? 'guide-finish-btn' : 'guide-next-btn'}
+                  onClick={() => {
+                    if (isLast) {
+                      if (mode === 'onboarding') {
+                        onComplete();
+                      } else {
+                        onClose();
+                      }
+                    } else {
+                      setStepIndex((i) => Math.min(GUIDE_STEPS.length - 1, i + 1));
+                    }
+                  }}
+                  className="vermilion-cta flex-1 min-h-[46px] px-5 rounded-2xl text-base font-bold cursor-pointer whitespace-nowrap"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {isLast
+                    ? mode === 'onboarding'
+                      ? 'Start Flight'
+                      : 'Got it'
+                    : 'Next'}
+                </button>
+              </div>
+
+              {mode === 'reference' && onReplayStory && (
+                <button
+                  type="button"
+                  data-testid="guide-replay-story-btn"
+                  onClick={onReplayStory}
+                  className="mt-2 min-h-[36px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#ffe6bc]/80 hover:text-[#fff6e5] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
+                >
+                  <StoryIcon />
+                  <span>Replay Story</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -677,6 +677,8 @@ export function ShopModal({
 
           <ScrollDivider className="shop-divider mt-2.5" />
 
+          <div className="shop-body-layout flex flex-col flex-1 min-h-0">
+          <div className="shop-sidebar shrink-0">
           {/* Primary 3-tab navigation — always visible, zero overflow */}
           <div
             className="silk-well mt-2.5 grid grid-cols-3 gap-1 p-1 rounded-2xl"
@@ -714,7 +716,7 @@ export function ShopModal({
           {/* Coats sub-filter */}
           {primaryTab === 'coats' && (
             <div
-              className="mt-2 grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0c091c]/44 border border-[#ffe0ae]/12"
+              className="shop-filter-grid mt-2 grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#0c091c]/44 border border-[#ffe0ae]/12"
               role="tablist"
               aria-label="Coat filter"
             >
@@ -753,7 +755,7 @@ export function ShopModal({
           {/* Style symmetrical 4x2 category grid — all 7 categories + Equipped overview */}
           {primaryTab === 'style' && (
             <div
-              className="mt-2 grid grid-cols-4 gap-1.5"
+              className="shop-style-grid mt-2 grid grid-cols-4 gap-1.5"
               role="tablist"
               aria-label="Style categories"
             >
@@ -824,18 +826,19 @@ export function ShopModal({
             </span>
             <span>{activeNote.detail}</span>
           </p>
+          </div>
 
           {/* Scrollable content body with non-shifting toast overlay */}
-          <div className="relative mt-2 flex-1 min-h-0 flex flex-col">
+          <div className="shop-scroll-area relative mt-2 flex-1 min-h-0 flex flex-col">
             <div
               ref={scrollBodyRef}
               className="scroll-lacquer overflow-y-auto pr-1 flex-1 min-h-0 pb-2"
             >
               {/* COATS TAB */}
               {primaryTab === 'coats' && (
-                <div className="space-y-2">
+                <div className="shop-items-grid space-y-2">
                   {trialSkin && (
-                    <div className="px-3 py-2 rounded-2xl bg-[#6ee7d8]/10 border border-[#6ee7d8]/32 flex items-center gap-2.5">
+                    <div className="shop-full-span px-3 py-2 rounded-2xl bg-[#6ee7d8]/10 border border-[#6ee7d8]/32 flex items-center gap-2.5">
                       <DragonSwatch skin={trialSkin} />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold text-[#6ee7d8] truncate">
@@ -965,7 +968,7 @@ export function ShopModal({
 
               {/* STYLE -> LOADOUT OVERVIEW */}
               {primaryTab === 'style' && styleSection === 'loadout' && (
-                <div className="space-y-2">
+                <div className="shop-items-grid space-y-2">
                   <div className="p-2.5 rounded-2xl bg-[#0c091c]/38 border border-[#ffe0ae]/12 flex items-center gap-3">
                     <div
                       className="silk-well w-12 h-11 rounded-lg flex items-center justify-center shrink-0 overflow-hidden"
@@ -1034,7 +1037,7 @@ export function ShopModal({
 
               {/* STYLE -> SPECIFIC CATEGORY */}
               {primaryTab === 'style' && styleSection !== 'loadout' && (
-                <div className="space-y-2">
+                <div className="shop-items-grid space-y-2">
                   {getCatalogForCategory(styleSection).map((item) => {
                     const owned = isCosmeticOwned(cosmetics, styleSection, item.id);
                     const equippedKey = getEquippedKeyForCategory(styleSection);
@@ -1159,7 +1162,7 @@ export function ShopModal({
 
               {/* PERKS TAB */}
               {primaryTab === 'perks' && (
-                <div className="space-y-2.5">
+                <div className="shop-items-grid space-y-2.5">
                   {/* Daily Orb Chest */}
                   <div className="p-3 rounded-2xl bg-[#0c091c]/44 border border-[#ffe0ae]/14 flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -1257,10 +1260,10 @@ export function ShopModal({
                     )}
                   </div>
 
-                  <ScrollDivider className="my-2" />
+                  <ScrollDivider className="shop-full-span my-2" />
 
                   {/* Ad Stamp Rewards */}
-                  <div className="px-1">
+                  <div className="shop-full-span px-1">
                     <div className="text-xs font-semibold text-[#ffd98a] tabular-nums">
                       Ad Stamp Rewards · {stamps} watched
                     </div>
@@ -1342,6 +1345,7 @@ export function ShopModal({
                 {toastText}
               </div>
             )}
+          </div>
           </div>
 
           <button

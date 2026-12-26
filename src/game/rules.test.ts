@@ -5,6 +5,7 @@ import {
   computeDragonX,
   computeFairCloudY,
   computePlayfieldOriginX,
+  computeTitleDragonY,
   computeViewportLayout,
   createInitialState,
   createRunSnapshot,
@@ -769,4 +770,19 @@ test('all 8 dark enemy dragon styles spawn across Classic runs and forward match
     stepSimulation(zenSim, false, CANONICAL_PLAY_WIDTH, rng);
   }
   assert.equal(zenSim.clouds.length, 0);
+});
+
+test('computeTitleDragonY preserves portrait baseline and centers landscape dragon in open sky', () => {
+  // Portrait baseline unchanged (0.43 * WORLD_HEIGHT)
+  assert.equal(computeTitleDragonY(390, 0), WORLD_HEIGHT * 0.43);
+
+  // Landscape center stays between title crest (~33%) and Play cluster (~68%) across full bob
+  assert.equal(computeTitleDragonY(1080, 0), WORLD_HEIGHT * 0.51);
+  for (let tick = 0; tick < 500; tick += 7) {
+    const yRatio = computeTitleDragonY(1080, tick) / WORLD_HEIGHT;
+    assert.ok(
+      yRatio >= 0.46 && yRatio <= 0.56,
+      `landscape title dragon ratio ${yRatio.toFixed(3)} drifted outside open sky band`
+    );
+  }
 });

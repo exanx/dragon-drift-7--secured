@@ -45,7 +45,7 @@ export function PauseModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pause-title"
-        className={`lacquer-panel short-modal-card w-full max-w-[330px] rounded-3xl px-5 py-5 sm:px-6 sm:py-7 text-center max-h-full overflow-y-auto scroll-lacquer ${
+        className={`pause-card lacquer-panel short-modal-card w-full max-w-[330px] rounded-3xl px-5 py-5 sm:px-6 sm:py-7 text-center max-h-full overflow-y-auto scroll-lacquer ${
           closing ? 'card-exit' : 'card-enter'
         }`}
       >
@@ -142,7 +142,7 @@ export function GameOverModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="gameover-title"
-        className={`lacquer-panel short-modal-card w-full max-w-[366px] rounded-3xl px-5 py-5 sm:px-6 sm:py-7 text-center max-h-full overflow-y-auto scroll-lacquer ${
+        className={`gameover-card lacquer-panel short-modal-card w-full max-w-[366px] rounded-3xl px-5 py-5 sm:px-6 sm:py-7 text-center max-h-full overflow-y-auto scroll-lacquer ${
           closing ? 'card-exit' : 'card-enter'
         }`}
       >
@@ -249,7 +249,7 @@ export function GameOverModal({
             </p>
           )}
 
-          <div className="mt-5 flex flex-col gap-2.5">
+          <div className="gameover-actions-row mt-5 flex flex-col gap-2.5">
             <button
               type="button"
               data-start="true"

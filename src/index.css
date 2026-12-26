@@ -192,6 +192,68 @@ button {
   transform: translateY(1px) scale(0.978);
 }
 
+/* Smooth Classic <-> Zen sliding pill on the Title screen */
+.mode-switch-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 0.75rem;
+  pointer-events: none;
+  overflow: hidden;
+  transition:
+    transform 0.28s var(--silk-ease),
+    box-shadow 0.28s var(--silk-ease),
+    border-color 0.28s var(--silk-ease);
+  will-change: transform;
+  border: 1.5px solid #fff0c8;
+  box-shadow:
+    0 6px 18px #08041273,
+    0 2px #664416d9,
+    inset 0 1px #fffceeb8;
+}
+
+.mode-switch-thumb.is-zen {
+  transform: translateX(100%);
+  border-color: #d6fff0;
+  box-shadow:
+    0 6px 18px #08041273,
+    0 2px #104e3ae0,
+    inset 0 1px #eefff7b8;
+}
+
+.mode-switch-layer {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.28s var(--silk-ease);
+  will-change: opacity;
+}
+
+.mode-switch-brass {
+  background-image:
+    radial-gradient(110% 85% at 50% 0, #fffae06b 0%, #fffae000 65%),
+    linear-gradient(#ffe29e 0%, #e5b864 60%, #cc9a47 100%);
+}
+
+.mode-switch-jade {
+  background-image:
+    radial-gradient(110% 85% at 50% 0, #e2fff473 0%, #e2fff400 65%),
+    linear-gradient(#98f0cf 0%, #44c499 58%, #279370 100%);
+}
+
+.mode-switch-track:hover .mode-switch-thumb {
+  filter: brightness(1.05);
+}
+
+.mode-switch-btn {
+  transition: color 0.2s var(--silk-ease), transform 0.14s var(--silk-ease);
+}
+
+.mode-switch-btn:active {
+  transform: scale(0.975);
+}
+
 .ink-input {
   background: linear-gradient(#080514db 0%, #100b22c7 100%);
   border: 1px solid #e8c07861;
@@ -418,6 +480,354 @@ button {
   }
 }
 
+/* Landscape Optimization: Two-column dialogs & compact sky-first chrome (portrait untouched) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .modal-sheet-backdrop {
+    align-items: center;
+    padding-top: max(8px, var(--safe-top));
+    padding-right: max(12px, var(--safe-right));
+    padding-bottom: max(8px, var(--safe-bottom));
+    padding-left: max(12px, var(--safe-left));
+  }
+
+  .modal-sheet-panel {
+    border-bottom-width: 1px;
+    border-radius: 1.25rem;
+    max-width: min(860px, 100%);
+    height: 100%;
+    max-height: 100%;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+  }
+
+  .modal-sheet-panel .sheet-handle {
+    display: none;
+  }
+
+  .sheet-enter {
+    animation-name: cardEnter;
+  }
+
+  .sheet-exit {
+    animation-name: cardExit;
+  }
+
+  /* Centered compact Title action bar — leaves wide open sky */
+  .short-title-actions {
+    max-width: 420px !important;
+  }
+
+  /* Slimmer Story Prologue narration card in landscape */
+  .story-card-wrap {
+    max-width: min(680px, 100%) !important;
+    padding-bottom: max(10px, var(--safe-bottom)) !important;
+  }
+
+  .story-card-panel {
+    padding: 10px 16px !important;
+    border-radius: 1.25rem !important;
+  }
+
+  .story-card-body {
+    min-height: 0 !important;
+    font-size: 13px !important;
+    line-height: 1.42 !important;
+    margin-top: 2px !important;
+  }
+
+  /* Two-column HUD top bar: optional perk pill sits between score and tail */
+  .hud-top-row {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .hud-perk-desktop {
+    display: flex !important;
+  }
+
+  .hud-perk-stacked {
+    display: none !important;
+  }
+
+  /* Dragon Shop two-column split */
+  .shop-body-layout {
+    display: grid !important;
+    grid-template-columns: 222px minmax(0, 1fr);
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+    margin-top: 8px;
+  }
+
+  .shop-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .shop-sidebar .shop-style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .shop-sidebar .shop-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .shop-sidebar .shop-done-btn {
+    margin-top: auto !important;
+    padding-top: 0;
+  }
+
+  .shop-scroll-area {
+    margin-top: 0 !important;
+    height: 100%;
+  }
+
+  .shop-items-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-content: start;
+  }
+
+  .shop-items-grid > * + * {
+    margin-top: 0 !important;
+  }
+
+  .shop-items-grid .shop-full-span {
+    grid-column: 1 / -1;
+  }
+
+  /* How to Play two-column landscape card */
+  .guide-card {
+    max-width: min(680px, 100%) !important;
+    padding: 12px 18px !important;
+  }
+
+  .guide-body-layout {
+    display: grid !important;
+    grid-template-columns: minmax(210px, 0.92fr) minmax(0, 1.08fr);
+    gap: 18px;
+    align-items: center;
+    text-align: left;
+  }
+
+  .guide-text-col {
+    align-items: flex-start !important;
+    margin-top: 0 !important;
+  }
+
+  .guide-divider-portrait {
+    display: none !important;
+  }
+
+  /* Leaderboard two-column split */
+  .lb-body-layout {
+    display: grid !important;
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+    margin-top: 8px;
+  }
+
+  .lb-controls-col {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .lb-period-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .lb-list-col {
+    margin-top: 0 !important;
+    min-height: 0 !important;
+    height: 100%;
+  }
+
+  /* Profile two-column split */
+  .profile-body-layout {
+    display: grid !important;
+    grid-template-columns: minmax(238px, 0.92fr) minmax(0, 1.08fr);
+    gap: 14px;
+    flex: 1;
+    min-height: 0;
+    margin-top: 8px !important;
+    overflow: hidden !important;
+  }
+
+  .profile-left-col,
+  .profile-right-col {
+    overflow-y: auto;
+    min-height: 0;
+    padding-right: 4px;
+  }
+
+  .profile-avatar-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .profile-footer-bar {
+    margin-top: 8px !important;
+    padding-top: 8px !important;
+    flex-direction: row !important;
+    align-items: center;
+  }
+
+  /* Pause, Game Over, Revive compact landscape cards */
+  .pause-card {
+    max-width: min(470px, 100%) !important;
+    padding: 14px 20px !important;
+  }
+
+  .pause-card .short-pause-secondary {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .gameover-card {
+    max-width: min(560px, 100%) !important;
+    padding: 14px 20px !important;
+  }
+
+  .gameover-actions-row {
+    flex-direction: row !important;
+    align-items: center;
+  }
+
+  .gameover-actions-row > button:first-child {
+    flex: 1.1;
+  }
+
+  .gameover-actions-row > div {
+    flex: 1;
+  }
+
+  .revive-card {
+    max-width: min(470px, 100%) !important;
+    padding: 14px 20px !important;
+  }
+
+  .revive-actions-row {
+    flex-direction: row-reverse !important;
+    align-items: center;
+  }
+}
+
+/* Narrow phone landscape (< 680px wide): keep Shop items 1 column inside right pane */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 680px) {
+  .shop-items-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .shop-body-layout,
+  .lb-body-layout {
+    grid-template-columns: 196px minmax(0, 1fr) !important;
+  }
+}
+
+/* Tablet / Desktop landscape: give Shop & Leaderboard generous horizontal room */
+@media (orientation: landscape) and (min-width: 820px) and (min-height: 541px) {
+  .modal-sheet-panel.shop-panel {
+    max-width: 840px;
+  }
+
+  .modal-sheet-panel.lb-panel,
+  .modal-sheet-panel.profile-panel {
+    max-width: 780px;
+  }
+
+  .shop-body-layout {
+    display: grid !important;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+    margin-top: 10px;
+  }
+
+  .shop-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .shop-sidebar .shop-style-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .shop-sidebar .shop-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .shop-sidebar .shop-done-btn {
+    margin-top: auto !important;
+  }
+
+  .shop-scroll-area {
+    margin-top: 0 !important;
+  }
+
+  .shop-items-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-content: start;
+  }
+
+  .shop-items-grid > * + * {
+    margin-top: 0 !important;
+  }
+
+  .shop-items-grid .shop-full-span {
+    grid-column: 1 / -1;
+  }
+
+  .lb-body-layout {
+    display: grid !important;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+    margin-top: 10px;
+  }
+
+  .lb-controls-col {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lb-period-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .lb-list-col {
+    margin-top: 0 !important;
+  }
+
+  .profile-body-layout {
+    display: grid !important;
+    grid-template-columns: minmax(260px, 0.92fr) minmax(0, 1.08fr);
+    gap: 18px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden !important;
+  }
+
+  .profile-left-col,
+  .profile-right-col {
+    overflow-y: auto;
+    min-height: 0;
+    padding-right: 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float,
   .animate-pulse-soft,
@@ -437,7 +847,10 @@ button {
   .lacquer-button,
   .vermilion-cta,
   .brass-cta,
-  .jade-cta {
+  .jade-cta,
+  .mode-switch-thumb,
+  .mode-switch-layer,
+  .mode-switch-btn {
     transition: none !important;
   }
 }

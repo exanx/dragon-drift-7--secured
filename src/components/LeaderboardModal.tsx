@@ -119,7 +119,7 @@ export function LeaderboardModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="leaderboard-title"
-        className={`lacquer-panel modal-sheet-panel px-4 pt-3 pb-4 flex flex-col ${
+        className={`lacquer-panel modal-sheet-panel lb-panel px-4 pt-3 pb-4 flex flex-col ${
           closing ? 'sheet-exit' : 'sheet-enter'
         }`}
         style={{ paddingBottom: bannerOffsetPx > 0 ? '16px' : 'max(18px, var(--safe-bottom))' }}
@@ -173,6 +173,8 @@ export function LeaderboardModal({
 
           <ScrollDivider className="mt-3.5" />
 
+          <div className="lb-body-layout flex flex-col flex-1 min-h-0">
+          <div className="lb-controls-col shrink-0">
           {/* Mode + Metric toggle */}
           <div className="mt-3 flex items-center justify-between gap-2">
             <div
@@ -239,7 +241,7 @@ export function LeaderboardModal({
 
           {/* Period tabs */}
           <div
-            className="silk-well mt-2.5 grid grid-cols-4 gap-1 p-1 rounded-2xl"
+            className="lb-period-grid silk-well mt-2.5 grid grid-cols-4 gap-1 p-1 rounded-2xl"
             role="tablist"
             aria-label="Leaderboard timeframe"
           >
@@ -325,8 +327,10 @@ export function LeaderboardModal({
             )}
           </div>
 
+          </div>
+
           {/* Rankings List */}
-          <div className="mt-2 flex-1 min-h-[120px] scroll-lacquer overflow-y-auto pr-1">
+          <div className="lb-list-col mt-2 flex-1 min-h-[120px] scroll-lacquer overflow-y-auto pr-1">
             {loading ? (
               <div className="py-12 text-center text-sm text-[#ffe6bc]/72">
                 Gathering celestial flights...
@@ -440,6 +444,7 @@ export function LeaderboardModal({
                 })}
               </div>
             )}
+          </div>
           </div>
 
           {/* Footer sign-in callout for guests */}

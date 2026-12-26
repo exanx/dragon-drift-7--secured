@@ -229,7 +229,7 @@ export function ProfileModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-title"
-        className={`lacquer-panel modal-sheet-panel px-4 pt-3 pb-4 flex flex-col ${
+        className={`lacquer-panel modal-sheet-panel profile-panel px-4 pt-3 pb-4 flex flex-col ${
           closing ? 'sheet-exit' : 'sheet-enter'
         }`}
         style={{ paddingBottom: bannerOffsetPx > 0 ? '16px' : 'max(18px, var(--safe-bottom))' }}
@@ -279,7 +279,8 @@ export function ProfileModal({
 
           <ScrollDivider className="mt-3.5" />
 
-          <div className="mt-3.5 scroll-lacquer overflow-y-auto pr-1 space-y-4 flex-1 min-h-0">
+          <div className="profile-body-layout mt-3.5 scroll-lacquer overflow-y-auto pr-1 space-y-4 flex-1 min-h-0">
+            <div className="profile-left-col space-y-3.5">
             {/* Google Sign-In plaque for guests */}
             {!signedIn && (
               <div className="silk-well p-3.5 rounded-2xl flex flex-col gap-2.5 border-[#ffd98a]/28">
@@ -370,56 +371,6 @@ export function ProfileModal({
 
             {validationError && <p className="text-xs text-[#ffb3c6] -mt-2">{validationError}</p>}
 
-            {/* Owned Dragon Head Avatar Picker */}
-            <div>
-              <div className="flex items-baseline justify-between gap-2 mb-2">
-                <div className="text-xs font-semibold text-[#ffe6bc]/84">Choose Profile Picture</div>
-                <span className="text-[11px] text-[#ffe6bc]/56 tabular-nums">
-                  {DRAGON_SKINS.filter((skin) => isSkinOwned(skin.id, ownedSkins)).length} owned
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2.5">
-                {DRAGON_SKINS.filter((skin) => isSkinOwned(skin.id, ownedSkins)).map((skin) => {
-                  const skinPortraitId = toSkinPortraitId(skin.id);
-                  const active = draftPortrait === skinPortraitId;
-                  return (
-                    <button
-                      key={skin.id}
-                      type="button"
-                      onClick={() => setDraftPortrait(skinPortraitId)}
-                      className="silk-well p-2.5 rounded-2xl flex flex-col items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                      style={
-                        active
-                          ? {
-                              background:
-                                'radial-gradient(circle at 50% 35%, rgba(255, 217, 138, 0.22) 0%, rgba(18, 12, 38, 0.85) 85%)',
-                              borderColor: '#ffd98a',
-                              boxShadow:
-                                '0 0 14px rgba(255, 217, 138, 0.22), inset 0 1px 0 rgba(255, 240, 208, 0.2)',
-                            }
-                          : undefined
-                      }
-                    >
-                      <ProfileAvatar portraitId={skinPortraitId} size="lg" highlighted={active} />
-                      <span
-                        className={`text-[11px] font-semibold text-center leading-tight line-clamp-1 ${
-                          active ? 'text-[#ffd98a]' : 'text-[#fff4de]/86'
-                        }`}
-                      >
-                        {skin.name}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {ownedSkinsCount < DRAGON_SKINS.length && (
-                <p className="text-[11px] text-[#ffe6bc]/56 mt-2 leading-snug">
-                  Pick any owned dragon coat head as your profile picture—even if another coat is
-                  equipped. Unlock more coats in the Shop.
-                </p>
-              )}
-            </div>
-
             {/* Lifetime Stat Ledger */}
             <div className="pt-3 border-t border-[#ffd98a]/20 grid grid-cols-4 divide-x divide-[#ffd98a]/15 text-center">
               <div className="px-1">
@@ -474,10 +425,64 @@ export function ProfileModal({
                 {bestTail} <span className="text-[11px] font-medium text-[#ffe6bc]/66">segments</span>
               </span>
             </div>
+            </div>
+
+            <div className="profile-right-col space-y-3">
+            {/* Owned Dragon Head Avatar Picker */}
+            <div>
+              <div className="flex items-baseline justify-between gap-2 mb-2">
+                <div className="text-xs font-semibold text-[#ffe6bc]/84">Choose Profile Picture</div>
+                <span className="text-[11px] text-[#ffe6bc]/56 tabular-nums">
+                  {DRAGON_SKINS.filter((skin) => isSkinOwned(skin.id, ownedSkins)).length} owned
+                </span>
+              </div>
+              <div className="profile-avatar-grid grid grid-cols-3 gap-2.5">
+                {DRAGON_SKINS.filter((skin) => isSkinOwned(skin.id, ownedSkins)).map((skin) => {
+                  const skinPortraitId = toSkinPortraitId(skin.id);
+                  const active = draftPortrait === skinPortraitId;
+                  return (
+                    <button
+                      key={skin.id}
+                      type="button"
+                      onClick={() => setDraftPortrait(skinPortraitId)}
+                      className="silk-well p-2.5 rounded-2xl flex flex-col items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      style={
+                        active
+                          ? {
+                              background:
+                                'radial-gradient(circle at 50% 35%, rgba(255, 217, 138, 0.22) 0%, rgba(18, 12, 38, 0.85) 85%)',
+                              borderColor: '#ffd98a',
+                              boxShadow:
+                                '0 0 14px rgba(255, 217, 138, 0.22), inset 0 1px 0 rgba(255, 240, 208, 0.2)',
+                            }
+                          : undefined
+                      }
+                    >
+                      <ProfileAvatar portraitId={skinPortraitId} size="lg" highlighted={active} />
+                      <span
+                        className={`text-[11px] font-semibold text-center leading-tight line-clamp-1 ${
+                          active ? 'text-[#ffd98a]' : 'text-[#fff4de]/86'
+                        }`}
+                      >
+                        {skin.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {ownedSkinsCount < DRAGON_SKINS.length && (
+                <p className="text-[11px] text-[#ffe6bc]/56 mt-2 leading-snug">
+                  Pick any owned dragon coat head as your profile picture—even if another coat is
+                  equipped. Unlock more coats in the Shop.
+                </p>
+              )}
+            </div>
+
+            </div>
           </div>
 
           {/* Footer Buttons */}
-          <div className="mt-4 pt-3 border-t border-[#ffd98a]/18 flex flex-col gap-2">
+          <div className="profile-footer-bar mt-4 pt-3 border-t border-[#ffd98a]/18 flex flex-col gap-2">
             <button
               type="button"
               disabled={saving || nameStatus === 'taken'}

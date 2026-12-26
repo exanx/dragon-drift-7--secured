@@ -153,7 +153,7 @@ export function ReviveOfferModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="revive-title"
-        className={`lacquer-panel w-full max-w-[342px] rounded-3xl px-5 py-5 sm:px-6 sm:py-7 text-center max-h-full overflow-y-auto scroll-lacquer ${
+        className={`revive-card lacquer-panel w-full max-w-[342px] rounded-3xl px-5 py-5 sm:px-6 sm:py-7 text-center max-h-full overflow-y-auto scroll-lacquer ${
           closing ? 'card-exit' : 'card-enter'
         }`}
       >
@@ -177,7 +177,7 @@ export function ReviveOfferModal({
 
           <ScrollDivider className="w-full mt-4" />
 
-          <div className="mt-5 w-full flex flex-col gap-2.5">
+          <div className="revive-actions-row mt-5 w-full flex flex-col gap-2.5">
             <button
               type="button"
               data-testid="revive-watch-btn"

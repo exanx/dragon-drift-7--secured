@@ -1,4 +1,11 @@
-import { computeDragonX, computePlayfieldOriginX, getSkinById, sampleTrail, seededRand } from './rules';
+import {
+  computeDragonX,
+  computePlayfieldOriginX,
+  computeTitleDragonY,
+  getSkinById,
+  sampleTrail,
+  seededRand,
+} from './rules';
 import { getEffectiveModifiers } from './tasks';
 import {
   ActiveBiome,
@@ -1225,9 +1232,7 @@ export class DragonRenderer {
       ? worldWidth * 0.5
       : playOriginX + computeDragonX(CANONICAL_PLAY_WIDTH);
     const baseDragonY = options.isTitle
-      ? WORLD_HEIGHT * (worldWidth > 540 ? 0.36 : 0.43) +
-        Math.sin(tick * 0.028) * (worldWidth > 540 ? 18 : 26) +
-        Math.sin(tick * 0.056) * 5
+      ? computeTitleDragonY(worldWidth, tick)
       : state.y;
     const dragonX = baseDragonX + (options.dragonOffsetX ?? 0);
     const dragonY = baseDragonY + (options.dragonOffsetY ?? 0);

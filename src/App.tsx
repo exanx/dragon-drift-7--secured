@@ -727,6 +727,7 @@ function DragonDriftApp() {
   }, []);
 
   const openStoryReplay = useCallback(() => {
+    setGuideOpen(false);
     setCoatsOpen(false);
     setLeaderboardOpen(false);
     setProfileOpen(false);
@@ -1055,7 +1056,6 @@ function DragonDriftApp() {
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
           onOpenProfile={() => setProfileOpen(true)}
           onOpenGuide={openGuideReference}
-          onOpenStory={openStoryReplay}
           onToggleMute={() => engineRef.current?.toggleMute()}
           bannerOffsetPx={0}
         />
@@ -1220,6 +1220,7 @@ function DragonDriftApp() {
           closing={guidePresence.closing}
           onComplete={handleCompleteOnboardingGuide}
           onClose={() => setGuideOpen(false)}
+          onReplayStory={openStoryReplay}
           bannerOffsetPx={hud.phase === 'title' ? 0 : adSnapshot.bannerHeightPx}
         />
       )}
