@@ -583,6 +583,10 @@ export class DragonEngine {
     this.audio.playPreviewChime(pack);
   }
 
+  public playStoryCue(slideIndex: number): void {
+    this.audio.playStoryCue(slideIndex);
+  }
+
   public recordAdStamp(): void {
     this.cosmetics.perks.totalAdStamps += 1;
     saveCosmeticsData(this.cosmetics);

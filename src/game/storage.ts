@@ -33,6 +33,7 @@ const STORAGE_KEYS = {
   adPacing: 'dd-ad-pacing',
   cosmetics: 'dd-cosmetics',
   howToPlaySeen: 'dd-how-to-play-seen',
+  storySeen: 'dd-story-seen',
 } as const;
 
 export {
@@ -303,4 +304,12 @@ export function loadHasSeenGuide(): boolean {
 
 export function saveHasSeenGuide(seen = true): void {
   writeStorage(STORAGE_KEYS.howToPlaySeen, seen ? '1' : '0');
+}
+
+export function loadHasSeenStory(): boolean {
+  return readStorage(STORAGE_KEYS.storySeen) === '1';
+}
+
+export function saveHasSeenStory(seen = true): void {
+  writeStorage(STORAGE_KEYS.storySeen, seen ? '1' : '0');
 }

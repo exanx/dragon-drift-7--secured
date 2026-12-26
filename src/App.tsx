@@ -10,6 +10,7 @@ import { OpeningSplash } from './components/OpeningSplash';
 import { ProfileModal } from './components/ProfileModal';
 import { ShopModal } from './components/ShopModal';
 import { GameOverModal, PauseModal } from './components/StatusModals';
+import { StoryPrologueModal } from './components/StoryPrologueModal';
 import { TitleOverlay } from './components/TitleOverlay';
 import { AvatarFrameId, CosmeticCategory, resolveAvatarFrameId } from './game/cosmetics';
 import { DragonEngine } from './game/engine';
@@ -22,12 +23,14 @@ import {
   isPendingEntryReadyForRetry,
   loadCosmeticsData,
   loadHasSeenGuide,
+  loadHasSeenStory,
   loadLocalProfile,
   loadPendingBestSyncs,
   loadPersistentStats,
   markPendingSyncAttempt,
   purgePendingSyncsForUid,
   saveHasSeenGuide,
+  saveHasSeenStory,
   saveLocalProfile,
   savePendingBestSync,
 } from './game/storage';
@@ -100,6 +103,8 @@ function DragonDriftApp() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideMode, setGuideMode] = useState<'onboarding' | 'reference'>('onboarding');
+  const [storyOpen, setStoryOpen] = useState(false);
+  const [storyMode, setStoryMode] = useState<'onboarding' | 'replay'>('onboarding');
   const [shopFeedback, setShopFeedback] = useState<{ id: number; text: string } | null>(null);
   const [bestSavedToast, setBestSavedToast] = useState<{
     id: number;
@@ -133,6 +138,8 @@ function DragonDriftApp() {
   const profileOpenRef = useRef(false);
   const guideOpenRef = useRef(false);
   const guideModeRef = useRef<'onboarding' | 'reference'>('onboarding');
+  const storyOpenRef = useRef(false);
+  const storyModeRef = useRef<'onboarding' | 'replay'>('onboarding');
   const inFlightSyncRef = useRef<Promise<number> | null>(null);
   const phaseRef = useRef<GamePhase>('title');
   const authUserRef = useRef<User | null>(null);
@@ -161,6 +168,24 @@ function DragonDriftApp() {
   useEffect(() => {
     guideModeRef.current = guideMode;
   }, [guideMode]);
+
+  useEffect(() => {
+    storyOpenRef.current = storyOpen;
+  }, [storyOpen]);
+
+  useEffect(() => {
+    storyModeRef.current = storyMode;
+  }, [storyMode]);
+
+  // First-time mandatory prologue right after the opening logo finishes (skip on ?autostart=1)
+  useEffect(() => {
+    if (!introDone) return;
+    if (loadHasSeenStory()) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autostart') === '1') return;
+    setStoryMode('onboarding');
+    setStoryOpen(true);
+  }, [introDone]);
 
   useEffect(() => {
     authUserRef.current = authUser;
@@ -238,6 +263,7 @@ function DragonDriftApp() {
     leaderboardOpen ||
     profileOpen ||
     guideOpen ||
+    storyOpen ||
     Boolean(adSnapshot.previewAd);
 
   useEffect(() => {
@@ -628,6 +654,12 @@ function DragonDriftApp() {
       onPause: () => engine.handleAppBackground(),
       onResume: () => engine.handleAppForeground(),
       onBackButton: () => {
+        if (storyOpenRef.current) {
+          if (storyModeRef.current === 'replay') {
+            setStoryOpen(false);
+          }
+          return true;
+        }
         if (guideOpenRef.current) {
           if (guideModeRef.current === 'onboarding') {
             saveHasSeenGuide(true);
@@ -692,6 +724,19 @@ function DragonDriftApp() {
   const openGuideReference = useCallback(() => {
     setGuideMode('reference');
     setGuideOpen(true);
+  }, []);
+
+  const openStoryReplay = useCallback(() => {
+    setCoatsOpen(false);
+    setLeaderboardOpen(false);
+    setProfileOpen(false);
+    setStoryMode('replay');
+    setStoryOpen(true);
+  }, []);
+
+  const handleCompleteStory = useCallback(() => {
+    saveHasSeenStory(true);
+    setStoryOpen(false);
   }, []);
 
   const handlePlayClick = useCallback(() => {
@@ -953,6 +998,7 @@ function DragonDriftApp() {
   const leaderboardPresence = useModalPresence(lbOpen);
   const profilePresence = useModalPresence(profOpen);
   const guidePresence = useModalPresence(guideOpen);
+  const storyPresence = useModalPresence(storyOpen);
   const previewAdPresence = useModalPresence(previewAdOpen);
 
   const cachedPauseRun = useCachedValue(
@@ -1009,6 +1055,7 @@ function DragonDriftApp() {
           onOpenLeaderboard={() => setLeaderboardOpen(true)}
           onOpenProfile={() => setProfileOpen(true)}
           onOpenGuide={openGuideReference}
+          onOpenStory={openStoryReplay}
           onToggleMute={() => engineRef.current?.toggleMute()}
           bannerOffsetPx={0}
         />
@@ -1174,6 +1221,19 @@ function DragonDriftApp() {
           onComplete={handleCompleteOnboardingGuide}
           onClose={() => setGuideOpen(false)}
           bannerOffsetPx={hud.phase === 'title' ? 0 : adSnapshot.bannerHeightPx}
+        />
+      )}
+
+      {/* First-Time Mandatory & Replayable Animated Story Prologue */}
+      {storyPresence.mounted && (
+        <StoryPrologueModal
+          mode={storyMode}
+          muted={hud.muted}
+          closing={storyPresence.closing}
+          onToggleMute={() => engineRef.current?.toggleMute()}
+          onSlideCue={(idx) => engineRef.current?.playStoryCue(idx)}
+          onComplete={handleCompleteStory}
+          onClose={() => setStoryOpen(false)}
         />
       )}
 

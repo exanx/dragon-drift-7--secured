@@ -2,7 +2,7 @@ import { AvatarFrameId } from '../game/cosmetics';
 import { PortraitId } from '../game/portraits';
 import { getSkinById } from '../game/rules';
 import { DragonSkinId, GameMode } from '../game/types';
-import { HelpIcon, MuteIcon, OrbGlyph, ShopGlyph, TitleCrest, TrophyGlyph } from './DragonEmblem';
+import { HelpIcon, MuteIcon, OrbGlyph, ShopGlyph, StoryIcon, TitleCrest, TrophyGlyph } from './DragonEmblem';
 import { ProfileAvatar } from './ProfileAvatar';
 
 interface TitleOverlayProps {
@@ -22,6 +22,7 @@ interface TitleOverlayProps {
   onOpenLeaderboard: () => void;
   onOpenProfile: () => void;
   onOpenGuide: () => void;
+  onOpenStory: () => void;
   onToggleMute: () => void;
   bannerOffsetPx?: number;
 }
@@ -43,6 +44,7 @@ export function TitleOverlay({
   onOpenLeaderboard,
   onOpenProfile,
   onOpenGuide,
+  onOpenStory,
   onToggleMute,
   bannerOffsetPx = 0,
 }: TitleOverlayProps) {
@@ -67,7 +69,7 @@ export function TitleOverlay({
               e.currentTarget.blur();
               onOpenProfile();
             }}
-            className="pointer-events-auto lacquer-button min-h-[44px] pl-1.5 pr-3 rounded-2xl flex items-center gap-2 cursor-pointer max-w-[186px] min-w-0 focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
+            className="pointer-events-auto lacquer-button min-h-[44px] pl-1.5 pr-2.5 sm:pr-3 rounded-2xl flex items-center gap-2 cursor-pointer max-w-[144px] sm:max-w-[186px] min-w-0 focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
             aria-label="Open player profile"
           >
             <ProfileAvatar portraitId={portraitId} frameId={frameId} size="xs" highlighted={signedIn} />
@@ -89,7 +91,7 @@ export function TitleOverlay({
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={(e) => {
@@ -97,9 +99,9 @@ export function TitleOverlay({
                 onOpenCoats();
               }}
               aria-label={`Spirit orbs balance: ${orbBalance}. Open Dragon Shop`}
-              className="pointer-events-auto lacquer-button min-h-[44px] pl-2.5 pr-3 rounded-2xl flex items-center gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
+              className="pointer-events-auto lacquer-button min-h-[44px] pl-2 pr-2.5 sm:pl-2.5 sm:pr-3 rounded-2xl flex items-center gap-1 sm:gap-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#ffd98a]"
             >
-              <OrbGlyph className="w-4 h-4" />
+              <OrbGlyph className="w-4 h-4 shrink-0" />
               <span className="text-xs font-bold tabular-nums text-[#fff6e5]">
                 {orbBalance}
               </span>
@@ -113,9 +115,23 @@ export function TitleOverlay({
                 e.currentTarget.blur();
                 onOpenLeaderboard();
               }}
-              className="pointer-events-auto lacquer-button w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
+              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
             >
               <TrophyGlyph className="w-[18px] h-[18px]" />
+            </button>
+
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="title-story-btn"
+              aria-label="Watch story prologue"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenStory();
+              }}
+              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
+            >
+              <StoryIcon />
             </button>
 
             <button
@@ -127,7 +143,7 @@ export function TitleOverlay({
                 e.currentTarget.blur();
                 onOpenGuide();
               }}
-              className="pointer-events-auto lacquer-button w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
+              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
             >
               <HelpIcon />
             </button>
@@ -140,7 +156,7 @@ export function TitleOverlay({
                 e.currentTarget.blur();
                 onToggleMute();
               }}
-              className="pointer-events-auto lacquer-button w-11 h-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
+              className="pointer-events-auto lacquer-button w-10 h-11 sm:w-11 rounded-2xl flex items-center justify-center focus-visible:outline-2 focus-visible:outline-[#ffd98a] cursor-pointer"
             >
               <MuteIcon muted={muted} />
             </button>

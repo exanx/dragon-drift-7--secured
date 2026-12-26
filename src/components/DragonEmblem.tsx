@@ -741,3 +741,29 @@ export function HelpIcon() {
     </svg>
   );
 }
+
+export function StoryIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" aria-hidden="true">
+      <path
+        d="M7 5.5 H16.5 A2 2 0 0 1 18.5 7.5 V15.5 A2 2 0 0 1 16.5 17.5 H7 A2 2 0 0 1 5 15.5 V7.5 A2 2 0 0 1 7 5.5 Z"
+        stroke="#ffe6bc"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M5 15.5 C5 17.2 6.2 18.5 7.9 18.5 H17.4 C18.6 18.5 19.5 17.6 19.5 16.4 V15"
+        stroke="#ffd98a"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M8.5 9.5 H15 M8.5 12.5 H13.2"
+        stroke="#ffd98a"
+        strokeWidth="1.65"
+        strokeLinecap="round"
+      />
+      <circle cx="14.9" cy="12.5" r="0.9" fill="#ffe6bc" />
+    </svg>
+  );
+}

@@ -346,6 +346,38 @@ export class DragonAudio {
     }
   }
 
+  public playStoryCue(slideIndex: number): void {
+    this.unlock();
+    if (this.muted) return;
+    if (slideIndex === 0) {
+      // Slide 1 — The Jade Throne: serene ascending pentatonic dawn chime
+      this.playTone(392.0, 0.9, 0.055, 'sine', 0, undefined, 0.04);
+      this.playTone(523.25, 0.95, 0.052, 'triangle', 0.14, undefined, 0.03);
+      this.playTone(659.25, 1.1, 0.05, 'sine', 0.28, undefined, 0.035);
+      this.playTone(783.99, 1.25, 0.042, 'sine', 0.42, undefined, 0.045);
+    } else if (slideIndex === 1) {
+      // Slide 2 — The Eight Tribes: resonant horn swell + shimmering shattered pearl sparkle
+      this.playTone(130.81, 0.95, 0.068, 'triangle', 0, 110, 0.08);
+      this.playTone(196.0, 0.85, 0.038, 'sine', 0.05, 164.81, 0.06);
+      this.playNoiseBurst(0.45, 0.055, 780, 220, 0.08, 1.2);
+      [1046.5, 880.0, 783.99, 659.25].forEach((freq, i) => {
+        this.playTone(freq, 0.55, 0.028, 'sine', 0.36 + i * 0.075, undefined, 0.012);
+      });
+    } else if (slideIndex === 2) {
+      // Slide 3 — The Exile: soft descending dusk breeze notes
+      this.playNoiseBurst(0.55, 0.035, 520, 210, 0, 0.9);
+      this.playTone(587.33, 0.85, 0.042, 'sine', 0.08, undefined, 0.045);
+      this.playTone(440.0, 0.9, 0.042, 'triangle', 0.28, undefined, 0.04);
+      this.playTone(329.63, 1.15, 0.038, 'sine', 0.5, undefined, 0.05);
+    } else {
+      // Slide 4 — The Return: hopeful rising pentatonic flourish
+      [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        this.playTone(freq, 0.78 + i * 0.08, 0.048, i % 2 === 0 ? 'triangle' : 'sine', i * 0.095, undefined, 0.025);
+        this.playTone(freq * 1.5, 0.48, 0.016, 'sine', i * 0.095 + 0.02, undefined, 0.025);
+      });
+    }
+  }
+
   public dispose(): void {
     if (this.ctx) {
       void this.ctx.close().catch(() => {});
