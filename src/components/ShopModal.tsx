@@ -66,6 +66,22 @@ const STYLE_CATEGORIES: ReadonlyArray<{ id: CosmeticCategory; label: string }> =
   { id: 'ripples', label: 'Ripples' },
 ];
 
+const SHOP_SECTION_NOTES: Record<
+  'coats' | 'perks' | StyleSection,
+  { title: string; detail: string }
+> = {
+  coats: { title: 'Coats', detail: "Change your dragon's scale colors and patterns." },
+  trails: { title: 'Trails', detail: 'Particles that drift behind your dragon as you fly.' },
+  charms: { title: 'Charms', detail: 'Decorative talisman that hangs from your tail tip.' },
+  orbs: { title: 'Orbs', detail: 'Shape and glow of collectible light orbs in the sky.' },
+  skies: { title: 'Skies', detail: 'Background sky theme and atmosphere for every flight.' },
+  chimes: { title: 'Chimes', detail: 'Sound played when collecting orbs. Tap speaker to preview.' },
+  frames: { title: 'Frames', detail: 'Border ring around your badge and leaderboard entry.' },
+  ripples: { title: 'Ripples', detail: 'Burst effect shown when you flap or collect an orb.' },
+  loadout: { title: 'Equipped', detail: 'Overview of all 8 cosmetic slots you currently wear.' },
+  perks: { title: 'Perks', detail: 'Optional daily bonuses, trial coats, and ad stamp rewards.' },
+};
+
 const SKY_SWATCH_GRADIENTS: Record<SkyChoiceId, string> = {
   auto: 'linear-gradient(180deg, #2b265c 0%, #6c4982 54%, #e89582 100%)',
   copper_dawn: 'linear-gradient(180deg, #2e3366 0%, #875776 52%, #f2b179 100%)',
@@ -588,6 +604,10 @@ export function ShopModal({
     : false;
 
   const perksAvailableCount = chestsRemaining > 0 || (!discount && hasAnyUnownedPaidItem);
+  const activeNote =
+    primaryTab === 'style'
+      ? SHOP_SECTION_NOTES[styleSection]
+      : SHOP_SECTION_NOTES[primaryTab];
 
   return (
     <div
@@ -793,8 +813,20 @@ export function ShopModal({
             </div>
           )}
 
+          {/* Selected section note — pinned right above items */}
+          <p
+            data-testid="shop-section-note"
+            className="mt-2 px-1 pb-1.5 border-b border-[#ffe0ae]/12 text-[11px] leading-snug text-[#ffe6bc]/72"
+          >
+            <span className="font-bold text-[#ffd98a]">{activeNote.title}</span>
+            <span aria-hidden="true" className="mx-1.5 text-[#ffe6bc]/40">
+              ·
+            </span>
+            <span>{activeNote.detail}</span>
+          </p>
+
           {/* Scrollable content body with non-shifting toast overlay */}
-          <div className="relative mt-2.5 flex-1 min-h-0 flex flex-col">
+          <div className="relative mt-2 flex-1 min-h-0 flex flex-col">
             <div
               ref={scrollBodyRef}
               className="scroll-lacquer overflow-y-auto pr-1 flex-1 min-h-0 pb-2"
@@ -1003,12 +1035,6 @@ export function ShopModal({
               {/* STYLE -> SPECIFIC CATEGORY */}
               {primaryTab === 'style' && styleSection !== 'loadout' && (
                 <div className="space-y-2">
-                  {styleSection === 'chimes' && (
-                    <p className="px-1 pb-0.5 text-[11px] text-[#ffe6bc]/68">
-                      Tap the speaker icon on any chime pack to hear it before equipping.
-                    </p>
-                  )}
-
                   {getCatalogForCategory(styleSection).map((item) => {
                     const owned = isCosmeticOwned(cosmetics, styleSection, item.id);
                     const equippedKey = getEquippedKeyForCategory(styleSection);

@@ -1032,7 +1032,7 @@ export class DragonEngine {
           break;
         case 'cloud_warn':
           this.audio.playGaleWarn();
-          this.renderer.spawnGaleWarning(ev.y);
+          this.renderer.spawnGaleWarning(ev.y, ev.style);
           break;
         case 'task_start':
           if (ev.tier === 'trial') {

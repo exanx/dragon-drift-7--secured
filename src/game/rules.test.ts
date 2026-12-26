@@ -28,6 +28,7 @@ import {
   DRAGON_SKINS,
   MAX_LIVES,
   MAGNET_DURATION_TICKS,
+  ONI_STYLE_IDS,
   PersistentStats,
   REVIVE_CLEAR_RADIUS,
   REVIVE_SAFE_TICKS,
@@ -705,4 +706,67 @@ test('createRunSnapshot and applyRunRecordUpdate track bestTail and isNewBestTai
   assert.equal(snapLowerTail.tailLength, 4);
   assert.equal(snapLowerTail.bestTail, 9);
   assert.equal(snapLowerTail.isNewBestTail, false);
+});
+
+test('all 8 dark enemy dragon styles spawn across Classic runs and forward matching style on Swift warnings', () => {
+  assert.equal(ONI_STYLE_IDS.length, 8);
+  assert.deepEqual(ONI_STYLE_IDS, [
+    'indigo',
+    'crimson',
+    'teal',
+    'emerald',
+    'plum',
+    'bronze',
+    'cobalt',
+    'rose',
+  ]);
+
+  const seenStyles = new Set<string>();
+  const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 42 });
+  s.score = 350;
+  let rState = 0x12345678;
+  const rng = () => {
+    rState = (rState * 1664525 + 1013904223) >>> 0;
+    return rState / 0x100000000;
+  };
+  for (let i = 0; i < 400; i++) {
+    s.safeTicks = 120;
+    s.nextCloudTicks = 1;
+    stepSimulation(s, false, CANONICAL_PLAY_WIDTH, rng);
+    for (const c of s.clouds) {
+      if (c.style) seenStyles.add(c.style);
+    }
+    s.clouds.length = 0;
+  }
+  assert.equal(seenStyles.size, 8, `expected all 8 styles, got: ${[...seenStyles].join(', ')}`);
+
+  // Swift Oni warning event forwards exact dragon style
+  const warnSim = createInitialState({ mode: 'classic', bestScore: 0, seed: 7 });
+  warnSim.nextCloudTicks = 999;
+  warnSim.clouds.push({
+    id: 900,
+    x: CANONICAL_PLAY_WIDTH + 88,
+    y: 260,
+    baseY: 260,
+    kind: 'gale',
+    phase: 0,
+    speedMul: 1.7,
+    scale: 0.88,
+    warned: false,
+    style: 'emerald',
+  });
+  const { events } = stepSimulation(warnSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(
+    events.some((e) => e.type === 'cloud_warn' && e.style === 'emerald'),
+    true,
+    'cloud_warn must carry the approaching Swift dragon style'
+  );
+
+  // Zen mode remains completely serene
+  const zenSim = createInitialState({ mode: 'zen', bestScore: 0, seed: 9 });
+  zenSim.nextCloudTicks = 0;
+  for (let i = 0; i < 30; i++) {
+    stepSimulation(zenSim, false, CANONICAL_PLAY_WIDTH, rng);
+  }
+  assert.equal(zenSim.clouds.length, 0);
 });

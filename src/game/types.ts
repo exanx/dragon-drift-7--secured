@@ -17,6 +17,27 @@ export type OrbColor = '#ffb347' | '#ff6f91' | '#6ee7d8';
 
 export type CloudKind = 'mist' | 'thunder' | 'gale';
 
+export type OniStyleId =
+  | 'indigo'
+  | 'crimson'
+  | 'teal'
+  | 'emerald'
+  | 'plum'
+  | 'bronze'
+  | 'cobalt'
+  | 'rose';
+
+export const ONI_STYLE_IDS: readonly OniStyleId[] = Object.freeze([
+  'indigo',
+  'crimson',
+  'teal',
+  'emerald',
+  'plum',
+  'bronze',
+  'cobalt',
+  'rose',
+]);
+
 export type WeatherKind = 'clear' | 'petals' | 'snow' | 'rain' | 'fireflies';
 
 export type DragonSkinId =
@@ -538,6 +559,8 @@ export interface StormCloud {
   sweepAmp?: number;
   /** True once a Swift Oni has locked its pre-warning aim altitude */
   aimLocked?: boolean;
+  /** Optional visual dragon design/palette (purely cosmetic, preserves hitbox & speed) */
+  style?: OniStyleId;
 }
 
 export interface TierToastState {
@@ -606,7 +629,7 @@ export type GameEvent =
   | { type: 'tail_grow'; x: number; y: number; col: string; tailLength: number }
   | { type: 'lantern'; x: number; y: number; col: OrbColor; bonus: number }
   | { type: 'pearl'; x: number; y: number; healed: boolean; bonus: number }
-  | { type: 'cloud_warn'; y: number }
+  | { type: 'cloud_warn'; y: number; style?: OniStyleId }
   | { type: 'cloud_hit'; x: number; y: number; lostTail: boolean; fatal: boolean; livesLeft: number }
   | { type: 'milestone'; level: number; score: number; label: string }
   | { type: 'tier_up'; score: number; label: string }

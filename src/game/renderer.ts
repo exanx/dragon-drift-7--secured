@@ -39,6 +39,7 @@ import {
   CANONICAL_PLAY_WIDTH,
   DragonSkinId,
   MAX_VISIBLE_TAIL_EXTRA,
+  OniStyleId,
   OrbColor,
   SimState,
   StormCloud,
@@ -95,6 +96,225 @@ interface GaleWarning {
   y: number;
   life: number;
   maxLife: number;
+  style?: OniStyleId;
+}
+
+type OniHornKind = 'antler' | 'bull' | 'blade' | 'stag' | 'crescent' | 'tiara' | 'lightning' | 'fox';
+type OniCrestKind = 'classic' | 'flame' | 'fin' | 'leaf' | 'cloud' | 'diamond' | 'crystal';
+type OniRuffKind = 'mane' | 'flame' | 'cheekfin' | 'fern' | 'cloud' | 'sunray' | 'petal';
+type OniWingKind = 'none' | 'gale' | 'membrane' | 'phoenix';
+type OniTailKind = 'plume' | 'flame' | 'swallow' | 'fan' | 'twinribbon' | 'spear' | 'chevron' | 'triple';
+type OniMoteKind = 'none' | 'ember' | 'dew' | 'spark';
+
+interface OniStyleSpec {
+  id: OniStyleId;
+  shade: string;
+  core: string;
+  belly: string;
+  hornFar: string;
+  hornNear: string;
+  hornTip: string;
+  accent: string;
+  eyeCore: string;
+  smokeOuter: string;
+  smokeInner: string;
+  washRgb: string;
+  accentRgb: string;
+  horns: OniHornKind;
+  crest: OniCrestKind;
+  ruff: OniRuffKind;
+  wing: OniWingKind;
+  tail: OniTailKind;
+  halo: boolean;
+  motes: OniMoteKind;
+}
+
+const ONI_STYLES: Readonly<Record<OniStyleId, OniStyleSpec>> = Object.freeze({
+  indigo: Object.freeze({
+    id: 'indigo',
+    shade: '#1a1230',
+    core: '#3b2b66',
+    belly: '#6b5a9e',
+    hornFar: '#c89b44',
+    hornNear: '#e9c46a',
+    hornTip: '#fff2be',
+    accent: '#ffc45a',
+    eyeCore: '#fff2be',
+    smokeOuter: '#2c204a',
+    smokeInner: '#554380',
+    washRgb: '44, 32, 74',
+    accentRgb: '255, 196, 90',
+    horns: 'antler',
+    crest: 'classic',
+    ruff: 'mane',
+    wing: 'none',
+    tail: 'plume',
+    halo: false,
+    motes: 'none',
+  }),
+  crimson: Object.freeze({
+    id: 'crimson',
+    shade: '#260912',
+    core: '#781c2e',
+    belly: '#c44d47',
+    hornFar: '#c89b44',
+    hornNear: '#e9c46a',
+    hornTip: '#ff6f3d',
+    accent: '#ff5a49',
+    eyeCore: '#ffe29e',
+    smokeOuter: '#3b111c',
+    smokeInner: '#702432',
+    washRgb: '120, 28, 46',
+    accentRgb: '255, 90, 73',
+    horns: 'bull',
+    crest: 'flame',
+    ruff: 'flame',
+    wing: 'none',
+    tail: 'flame',
+    halo: false,
+    motes: 'ember',
+  }),
+  teal: Object.freeze({
+    id: 'teal',
+    shade: '#0b1f26',
+    core: '#164e58',
+    belly: '#4d9496',
+    hornFar: '#c89b44',
+    hornNear: '#e9c46a',
+    hornTip: '#fff2be',
+    accent: '#ff8a3d',
+    eyeCore: '#fff2be',
+    smokeOuter: '#0e2c33',
+    smokeInner: '#2c6a70',
+    washRgb: '22, 78, 88',
+    accentRgb: '255, 138, 61',
+    horns: 'blade',
+    crest: 'fin',
+    ruff: 'cheekfin',
+    wing: 'gale',
+    tail: 'swallow',
+    halo: false,
+    motes: 'none',
+  }),
+  emerald: Object.freeze({
+    id: 'emerald',
+    shade: '#091f18',
+    core: '#144f3a',
+    belly: '#4c9a78',
+    hornFar: '#9bb078',
+    hornNear: '#c9d89c',
+    hornTip: '#7affb2',
+    accent: '#7affb2',
+    eyeCore: '#fff6c8',
+    smokeOuter: '#0c2c21',
+    smokeInner: '#286d54',
+    washRgb: '20, 79, 58',
+    accentRgb: '122, 255, 178',
+    horns: 'stag',
+    crest: 'leaf',
+    ruff: 'fern',
+    wing: 'none',
+    tail: 'fan',
+    halo: false,
+    motes: 'dew',
+  }),
+  plum: Object.freeze({
+    id: 'plum',
+    shade: '#1f0e29',
+    core: '#512363',
+    belly: '#965ba8',
+    hornFar: '#c69fc2',
+    hornNear: '#e8c9e0',
+    hornTip: '#f29bff',
+    accent: '#f29bff',
+    eyeCore: '#fff0fb',
+    smokeOuter: '#2b1338',
+    smokeInner: '#6e3682',
+    washRgb: '81, 35, 99',
+    accentRgb: '242, 155, 255',
+    horns: 'crescent',
+    crest: 'cloud',
+    ruff: 'cloud',
+    wing: 'none',
+    tail: 'twinribbon',
+    halo: true,
+    motes: 'none',
+  }),
+  bronze: Object.freeze({
+    id: 'bronze',
+    shade: '#21120a',
+    core: '#663419',
+    belly: '#b86c39',
+    hornFar: '#c99848',
+    hornNear: '#f0c97a',
+    hornTip: '#ffd26e',
+    accent: '#ffb347',
+    eyeCore: '#fff5cc',
+    smokeOuter: '#2e180c',
+    smokeInner: '#7d4423',
+    washRgb: '102, 52, 25',
+    accentRgb: '255, 179, 71',
+    horns: 'tiara',
+    crest: 'diamond',
+    ruff: 'sunray',
+    wing: 'membrane',
+    tail: 'spear',
+    halo: false,
+    motes: 'none',
+  }),
+  cobalt: Object.freeze({
+    id: 'cobalt',
+    shade: '#09142b',
+    core: '#18356b',
+    belly: '#4d7dc4',
+    hornFar: '#8ab3e8',
+    hornNear: '#c2dcff',
+    hornTip: '#70d4ff',
+    accent: '#70d4ff',
+    eyeCore: '#eef9ff',
+    smokeOuter: '#0d1c3d',
+    smokeInner: '#2b5091',
+    washRgb: '24, 53, 107',
+    accentRgb: '112, 212, 255',
+    horns: 'lightning',
+    crest: 'crystal',
+    ruff: 'cheekfin',
+    wing: 'gale',
+    tail: 'chevron',
+    halo: false,
+    motes: 'spark',
+  }),
+  rose: Object.freeze({
+    id: 'rose',
+    shade: '#18131a',
+    core: '#3d2838',
+    belly: '#8c4d64',
+    hornFar: '#c894a8',
+    hornNear: '#f2b8c6',
+    hornTip: '#ff789c',
+    accent: '#ff789c',
+    eyeCore: '#fff0f4',
+    smokeOuter: '#241a24',
+    smokeInner: '#63354a',
+    washRgb: '61, 40, 56',
+    accentRgb: '255, 120, 156',
+    horns: 'fox',
+    crest: 'leaf',
+    ruff: 'petal',
+    wing: 'phoenix',
+    tail: 'triple',
+    halo: false,
+    motes: 'none',
+  }),
+});
+
+function resolveOniStyle(cloud: StormCloud): OniStyleSpec {
+  if (cloud.style && ONI_STYLES[cloud.style]) {
+    return ONI_STYLES[cloud.style];
+  }
+  if (cloud.kind === 'thunder') return ONI_STYLES.crimson;
+  if (cloud.kind === 'gale') return ONI_STYLES.teal;
+  return ONI_STYLES.indigo;
 }
 
 interface PooledTrailParticle {
@@ -698,8 +918,7 @@ export class DragonRenderer {
   private biolumGrad: CanvasGradient | null = null;
   private mirrorGrad: CanvasGradient | null = null;
   private mirrorGradKey = '';
-  private galeGrad: CanvasGradient | null = null;
-  private galeGradWidth = -1;
+  private galeGradCache = new Map<string, CanvasGradient>();
   private vigGrad: CanvasGradient | null = null;
   private vigGradWidth = -1;
   private extGrad: CanvasGradient | null = null;
@@ -843,8 +1062,7 @@ export class DragonRenderer {
     this.biolumGrad = null;
     this.mirrorGrad = null;
     this.mirrorGradKey = '';
-    this.galeGrad = null;
-    this.galeGradWidth = -1;
+    this.galeGradCache.clear();
     this.vigGrad = null;
     this.vigGradWidth = -1;
     this.extGrad = null;
@@ -908,8 +1126,8 @@ export class DragonRenderer {
     rp.life = rp.maxLife;
   }
 
-  public spawnGaleWarning(y: number): void {
-    this.galeWarnings.push({ y, life: 42, maxLife: 42 });
+  public spawnGaleWarning(y: number, style?: OniStyleId): void {
+    this.galeWarnings.push({ y, life: 42, maxLife: 42, style });
   }
 
   public tickEffects(dtScale: number): void {
@@ -1169,20 +1387,8 @@ export class DragonRenderer {
       ctx.save();
       ctx.translate(playOriginX, 0);
 
-      // Vermilion Oni war-horn warning telegraphs for approaching Swift Oni
+      // Color-matched glowing Oni warning telegraphs for approaching Swift dragons
       if (this.galeWarnings.length > 0) {
-        if (!this.galeGrad || this.galeGradWidth !== CANONICAL_PLAY_WIDTH) {
-          const grad = ctx.createLinearGradient(
-            CANONICAL_PLAY_WIDTH - 112,
-            0,
-            CANONICAL_PLAY_WIDTH,
-            0
-          );
-          grad.addColorStop(0, 'rgba(217, 48, 48, 0)');
-          grad.addColorStop(1, 'rgba(217, 48, 48, 0.58)');
-          this.galeGrad = grad;
-          this.galeGradWidth = CANONICAL_PLAY_WIDTH;
-        }
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         for (const warn of this.galeWarnings) {
@@ -6189,165 +6395,946 @@ export class DragonRenderer {
     ctx.restore();
   }
 
+  private getGaleGrad(ctx: CanvasRenderingContext2D, style: OniStyleSpec): CanvasGradient {
+    const key = `${style.id}:${CANONICAL_PLAY_WIDTH}`;
+    const existing = this.galeGradCache.get(key);
+    if (existing) return existing;
+    const grad = ctx.createLinearGradient(
+      CANONICAL_PLAY_WIDTH - 124,
+      0,
+      CANONICAL_PLAY_WIDTH,
+      0
+    );
+    grad.addColorStop(0, `rgba(${style.washRgb}, 0)`);
+    grad.addColorStop(0.55, `rgba(${style.washRgb}, 0.3)`);
+    grad.addColorStop(0.84, `rgba(${style.accentRgb}, 0.42)`);
+    grad.addColorStop(1, `rgba(${style.accentRgb}, 0.56)`);
+    this.galeGradCache.set(key, grad);
+    return grad;
+  }
+
   private drawOniWarning(ctx: CanvasRenderingContext2D, warn: GaleWarning): void {
     const a = Math.sin((warn.life / warn.maxLife) * Math.PI);
     if (a <= 0.02) return;
 
+    const style = warn.style ? ONI_STYLES[warn.style] : ONI_STYLES.teal;
     const edgeX = CANONICAL_PLAY_WIDTH;
-    const cx = edgeX - 24;
+    const cx = edgeX - 28;
     const cy = warn.y;
-    const pulse = 1 + (1 - warn.life / warn.maxLife) * 0.14;
+    const progress = 1 - warn.life / warn.maxLife;
+    const pulse = 1 + progress * 0.14;
+    const drift = Math.sin(progress * Math.PI * 4) * 2.5;
 
-    ctx.globalAlpha = a * 0.92;
-    if (this.galeGrad) {
-      ctx.fillStyle = this.galeGrad;
-      ctx.fillRect(edgeX - 112, cy - 20, 112, 40);
-    }
+    ctx.globalAlpha = a * 0.94;
+    ctx.fillStyle = this.getGaleGrad(ctx, style);
+    ctx.fillRect(edgeX - 124, cy - 22, 124, 44);
 
-    // Subtle left-pointing ember chevron warning direction
-    ctx.strokeStyle = '#ff5a49';
-    ctx.lineWidth = 2;
+    // Soft ambient glow halo colored for the incoming Swift dragon
+    this.drawGlow(ctx, cx, cy, 28 * pulse, style.accent, 0.44);
+
+    // Tapered lineless directional chevrons pointing left
+    ctx.fillStyle = `rgba(${style.accentRgb}, 0.88)`;
     ctx.beginPath();
-    ctx.moveTo(cx - 17, cy - 6);
-    ctx.lineTo(cx - 24, cy);
-    ctx.lineTo(cx - 17, cy + 6);
-    ctx.stroke();
+    ctx.moveTo(cx - 29 - drift, cy);
+    ctx.lineTo(cx - 19 - drift, cy - 7.5);
+    ctx.lineTo(cx - 22 - drift, cy);
+    ctx.lineTo(cx - 19 - drift, cy + 7.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = style.eyeCore;
+    ctx.beginPath();
+    ctx.moveTo(cx - 22 - drift * 0.6, cy);
+    ctx.lineTo(cx - 15 - drift * 0.6, cy - 5);
+    ctx.lineTo(cx - 17.5 - drift * 0.6, cy);
+    ctx.lineTo(cx - 15 - drift * 0.6, cy + 5);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(cx + 2, cy);
     ctx.scale(pulse, pulse);
 
-    // Antique-gold warning horns
-    ctx.fillStyle = '#e9c46a';
-    ctx.strokeStyle = '#17111f';
-    ctx.lineWidth = 1.2;
+    // Miniature trailing spirit wisps in the incoming dragon's smoke palette
+    ctx.fillStyle = style.smokeOuter;
+    ctx.globalAlpha = a * 0.72;
     ctx.beginPath();
-    ctx.moveTo(-6, -7);
-    ctx.quadraticCurveTo(-11, -15, -4, -17);
-    ctx.quadraticCurveTo(-5, -11, -1, -8);
+    ctx.moveTo(4, -5);
+    ctx.quadraticCurveTo(15, -8, 22, -4);
+    ctx.quadraticCurveTo(14, -1, 5, 0);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
-
+    ctx.fillStyle = style.smokeInner;
+    ctx.globalAlpha = a * 0.68;
     ctx.beginPath();
-    ctx.moveTo(2, -7);
-    ctx.quadraticCurveTo(9, -15, 13, -14);
-    ctx.quadraticCurveTo(10, -8, 6, -6);
+    ctx.moveTo(5, 1);
+    ctx.quadraticCurveTo(16, 4, 21, 7);
+    ctx.quadraticCurveTo(12, 6, 4, 4);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+    ctx.globalAlpha = a * 0.94;
 
-    // Carved obsidian mask emblem
-    ctx.fillStyle = '#17111f';
-    ctx.strokeStyle = '#ff5a49';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-10, -4);
-    ctx.quadraticCurveTo(-11, 5, -2, 10);
-    ctx.quadraticCurveTo(8, 8, 10, -3);
-    ctx.quadraticCurveTo(6, -9, -2, -9);
-    ctx.quadraticCurveTo(-8, -9, -10, -4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Miniature horns matching incoming style silhouette
+    ctx.save();
+    ctx.scale(0.62, 0.62);
+    this.drawOniHorns(ctx, style, 0.85, true);
+    ctx.restore();
 
-    // Glowing amber eyes + tiny forehead diamond
-    ctx.fillStyle = '#ffe29e';
+    // Layered lineless mini dragon head emblem facing left
+    ctx.fillStyle = style.shade;
     ctx.beginPath();
-    ctx.moveTo(-7, -2);
-    ctx.lineTo(-2.5, 0);
-    ctx.lineTo(-6.5, 1.5);
-    ctx.closePath();
-    ctx.moveTo(5.5, -2);
-    ctx.lineTo(1, 0);
-    ctx.lineTo(5, 1.5);
+    ctx.moveTo(-15, 0.5);
+    ctx.quadraticCurveTo(-8, -8, 5, -7);
+    ctx.quadraticCurveTo(12, -3, 10, 4.5);
+    ctx.quadraticCurveTo(2, 9.5, -8, 7.5);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#d93030';
+    ctx.fillStyle = style.core;
     ctx.beginPath();
-    ctx.moveTo(-1, -7);
-    ctx.lineTo(1.2, -4.5);
-    ctx.lineTo(-1, -2);
-    ctx.lineTo(-3.2, -4.5);
+    ctx.moveTo(-14.5, 0);
+    ctx.quadraticCurveTo(-7.5, -7.8, 4.5, -6.6);
+    ctx.quadraticCurveTo(11, -2.5, 9, 3.8);
+    ctx.quadraticCurveTo(1.5, 8.2, -7.8, 6.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Underside highlight
+    ctx.fillStyle = style.belly;
+    ctx.beginPath();
+    ctx.ellipse(-2.5, 5.2, 5.6, 2.1, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Luminous crest brow sweep
+    ctx.fillStyle = style.accent;
+    ctx.beginPath();
+    ctx.moveTo(-9, -4.5);
+    ctx.quadraticCurveTo(-1, -6.5, 6.5, -3.5);
+    ctx.quadraticCurveTo(0, -2.5, -7.5, -1.8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Piercing glowing eye slit + trailing accent streak
+    ctx.fillStyle = style.eyeCore;
+    ctx.beginPath();
+    ctx.moveTo(-8, -1.2);
+    ctx.quadraticCurveTo(-3.5, -2.5, -0.5, -0.5);
+    ctx.quadraticCurveTo(-4.2, 1.4, -8, -1.2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(${style.accentRgb}, 0.8)`;
+    ctx.beginPath();
+    ctx.moveTo(-1, -0.6);
+    ctx.quadraticCurveTo(6, -1.5, 12, -2.2);
+    ctx.quadraticCurveTo(6, 0.4, -1, 0.4);
     ctx.closePath();
     ctx.fill();
 
     ctx.restore();
   }
 
+  private drawTaperedWisp(
+    ctx: CanvasRenderingContext2D,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    c1x: number,
+    c1y: number,
+    c2x: number,
+    c2y: number,
+    halfWidth: number
+  ): void {
+    // Organic tapered filled smoke ribbon — thick near torso, dissolving softly to a point
+    ctx.beginPath();
+    ctx.moveTo(x0, y0 - halfWidth);
+    ctx.bezierCurveTo(
+      c1x,
+      c1y - halfWidth * 0.76,
+      c2x,
+      c2y - halfWidth * 0.34,
+      x1,
+      y1
+    );
+    ctx.bezierCurveTo(
+      c2x,
+      c2y + halfWidth * 0.38,
+      c1x,
+      c1y + halfWidth * 0.84,
+      x0,
+      y0 + halfWidth
+    );
+    ctx.closePath();
+    ctx.fill();
+  }
+
   private drawOniSmoke(
     ctx: CanvasRenderingContext2D,
     cloud: StormCloud,
+    style: OniStyleSpec,
     tick: number,
     isEnraged: boolean,
     isSwift: boolean
   ): void {
-    const waveA = Math.sin(tick * (isSwift ? 0.24 : 0.13) + cloud.phase) * (isSwift ? 3.5 : 6.2);
-    const waveB = Math.sin(tick * (isSwift ? 0.22 : 0.11) + cloud.phase + 2.1) * (isSwift ? 3 : 5.6);
-    const waveC = Math.sin(tick * (isSwift ? 0.26 : 0.14) + cloud.phase + 4.0) * (isSwift ? 2.5 : 4.8);
-    const reach = isSwift ? 64 : isEnraged ? 58 : 49;
+    const waveA = Math.sin(tick * (isSwift ? 0.24 : 0.12) + cloud.phase) * (isSwift ? 3.2 : 6.0);
+    const waveB = Math.sin(tick * (isSwift ? 0.21 : 0.105) + cloud.phase + 2.1) * (isSwift ? 2.8 : 5.4);
+    const waveC = Math.sin(tick * (isSwift ? 0.26 : 0.135) + cloud.phase + 4.0) * (isSwift ? 2.2 : 4.6);
+    const reach = isSwift ? 72 : isEnraged ? 66 : 58;
+    const baseAlpha = ctx.globalAlpha;
 
-    ctx.lineCap = 'round';
+    // Outer deep jewel spirit-smoke ribbons dissolving rightward behind the serpent
+    ctx.globalAlpha = baseAlpha * 0.68;
+    ctx.fillStyle = style.smokeOuter;
+    this.drawTaperedWisp(
+      ctx,
+      14,
+      -4,
+      reach,
+      -8 + waveA,
+      28,
+      -13 + waveA * 0.45,
+      46,
+      -1 - waveA * 0.5,
+      isEnraged ? 8.2 : isSwift ? 5.6 : 7.0
+    );
+    this.drawTaperedWisp(
+      ctx,
+      16,
+      6,
+      reach - 4,
+      8 + waveB,
+      30,
+      14 + waveB * 0.42,
+      45,
+      1 - waveB * 0.48,
+      isEnraged ? 8.8 : isSwift ? 5.8 : 7.6
+    );
+    ctx.globalAlpha = baseAlpha * 0.52;
+    this.drawTaperedWisp(
+      ctx,
+      10,
+      12,
+      reach - 16,
+      15 + waveC,
+      24,
+      18 + waveC * 0.5,
+      36,
+      11 - waveC * 0.3,
+      isSwift ? 4.2 : 5.4
+    );
 
-    // Deep ink-smoke outer wisps trailing rightward behind the mask
-    ctx.strokeStyle = 'rgba(43, 35, 59, 0.84)';
-    ctx.lineWidth = isEnraged ? 11.5 : isSwift ? 7.5 : 9.5;
-    ctx.beginPath();
-    ctx.moveTo(10, -7);
-    ctx.bezierCurveTo(24, -14 + waveA * 0.5, 36, -2 - waveA * 0.6, reach, -9 + waveA);
-    ctx.stroke();
+    // Inner mid-tone silk highlights matching the dragon's layered volume
+    ctx.globalAlpha = baseAlpha * 0.58;
+    ctx.fillStyle = style.smokeInner;
+    this.drawTaperedWisp(
+      ctx,
+      18,
+      -3.5,
+      reach - 9,
+      -6.5 + waveA * 0.85,
+      30,
+      -9.5 + waveA * 0.4,
+      44,
+      -2 - waveA * 0.4,
+      isEnraged ? 4.4 : isSwift ? 3.2 : 3.8
+    );
+    this.drawTaperedWisp(
+      ctx,
+      19,
+      5,
+      reach - 12,
+      6 + waveB * 0.82,
+      31,
+      10.5 + waveB * 0.35,
+      43,
+      2 - waveB * 0.4,
+      isEnraged ? 4.6 : isSwift ? 3.2 : 4.0
+    );
 
-    ctx.lineWidth = isEnraged ? 13 : isSwift ? 8 : 10.5;
-    ctx.beginPath();
-    ctx.moveTo(12, 5);
-    ctx.bezierCurveTo(26, 13 + waveB * 0.45, 38, 0 - waveB * 0.55, reach - 3, 7 + waveB);
-    ctx.stroke();
-
-    // Inner muted plum highlight ribbons for layered woodblock volume
-    ctx.strokeStyle = isEnraged ? 'rgba(98, 44, 62, 0.62)' : 'rgba(74, 62, 99, 0.72)';
-    ctx.lineWidth = isEnraged ? 5.2 : 4.2;
-    ctx.beginPath();
-    ctx.moveTo(13, -6);
-    ctx.bezierCurveTo(25, -11 + waveA * 0.45, 35, -3 - waveA * 0.5, reach - 6, -8 + waveA * 0.85);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(14, 4);
-    ctx.bezierCurveTo(26, 10 + waveB * 0.4, 36, 1 - waveB * 0.45, reach - 8, 5 + waveB * 0.85);
-    ctx.stroke();
-
-    // Lower trailing ember curl
-    ctx.strokeStyle = 'rgba(43, 35, 59, 0.68)';
-    ctx.lineWidth = isSwift ? 4.5 : 6;
-    ctx.beginPath();
-    ctx.moveTo(8, 13);
-    ctx.quadraticCurveTo(23, 19 + waveC * 0.5, reach - 14, 15 + waveC);
-    ctx.stroke();
-
-    // Enraged drifting ember sparks in the smoke plume
+    // Rising rank embers (unmistakable Enraged cue across every color) + style motes
     if (isEnraged) {
-      for (let i = 0; i < 3; i++) {
-        const cycle = (tick * 0.032 + cloud.phase * 0.7 + i * 0.33) % 1;
-        const ex = 16 + cycle * 42;
-        const ey = (i - 1) * 9 + Math.sin(tick * 0.12 + i * 2.2 + cloud.phase) * 5;
-        ctx.fillStyle = i === 1 ? '#ffe29e' : '#ff5a49';
+      for (let i = 0; i < 4; i++) {
+        const cycle = (tick * 0.03 + cloud.phase * 0.7 + i * 0.25) % 1;
+        const ex = 12 + cycle * 52;
+        const ey = (i - 1.5) * 7.5 + Math.sin(tick * 0.13 + i * 2.1 + cloud.phase) * 5 - cycle * 4;
+        const er = (1 - cycle * 0.6) * 2.5;
+        ctx.globalAlpha = baseAlpha * (1 - cycle * 0.65);
+        ctx.fillStyle = i % 2 === 0 ? '#ff6f3d' : '#ffe29e';
         ctx.beginPath();
-        ctx.arc(ex, ey, (1 - cycle * 0.55) * 2.6, 0, Math.PI * 2);
+        ctx.arc(ex, ey, er, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (style.motes === 'dew' || style.motes === 'spark') {
+      for (let i = 0; i < 3; i++) {
+        const cycle = (tick * (style.motes === 'spark' ? 0.045 : 0.026) + cloud.phase * 0.8 + i * 0.33) % 1;
+        const ex = 14 + cycle * 46;
+        const ey = (i - 1) * 8 + Math.sin(tick * 0.14 + i * 2.2 + cloud.phase) * 4.5;
+        ctx.globalAlpha = baseAlpha * (1 - cycle * 0.68);
+        ctx.fillStyle = i === 1 ? style.eyeCore : style.accent;
+        if (style.motes === 'spark') {
+          const s = (1 - cycle * 0.5) * 2.8;
+          ctx.beginPath();
+          ctx.moveTo(ex - s, ey);
+          ctx.lineTo(ex, ey - s * 0.65);
+          ctx.lineTo(ex + s, ey);
+          ctx.lineTo(ex, ey + s * 0.65);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(ex, ey, (1 - cycle * 0.55) * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Swift tapered slipstream speed shards (unmistakable Swift cue across every color)
+    if (isSwift) {
+      for (let i = -1; i <= 1; i++) {
+        const len = 58 + Math.sin(tick * 0.28 + i * 1.4 + cloud.phase) * 9;
+        const sy = i * 9.5;
+        const sx = i === 0 ? 18 : 14;
+        const hw = i === 0 ? 1.5 : 1.15;
+        ctx.globalAlpha = baseAlpha * (i === 0 ? 0.82 : 0.68);
+        ctx.fillStyle = i === 0 ? style.eyeCore : i === -1 ? style.accent : '#ff6f3d';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - hw);
+        ctx.quadraticCurveTo(sx + (len - sx) * 0.45, sy - hw * 0.55, len, sy);
+        ctx.quadraticCurveTo(sx + (len - sx) * 0.45, sy + hw * 0.55, sx, sy + hw);
+        ctx.closePath();
         ctx.fill();
       }
     }
 
-    // Swift vermilion & gold slipstream speed streaks
-    if (isSwift) {
-      ctx.lineWidth = 1.9;
-      for (let i = -1; i <= 1; i++) {
-        const len = 54 + Math.sin(tick * 0.28 + i * 1.4 + cloud.phase) * 8;
-        ctx.strokeStyle = i === 0 ? 'rgba(255, 226, 158, 0.74)' : 'rgba(255, 90, 73, 0.68)';
+    ctx.globalAlpha = baseAlpha;
+  }
+
+  private drawOniHorns(
+    ctx: CanvasRenderingContext2D,
+    style: OniStyleSpec,
+    pulse: number,
+    isMini = false
+  ): void {
+    switch (style.horns) {
+      case 'bull': {
+        ctx.fillStyle = style.hornFar;
         ctx.beginPath();
-        ctx.moveTo(18, i * 10.5);
-        ctx.lineTo(len, i * 10.5);
+        ctx.moveTo(2, -9);
+        ctx.quadraticCurveTo(14, -22, 1, -31);
+        ctx.quadraticCurveTo(3, -21, -4, -9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = style.hornTip;
+        ctx.beginPath();
+        ctx.arc(1.5, -30, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = style.hornNear;
+        ctx.beginPath();
+        ctx.moveTo(-2, -9);
+        ctx.quadraticCurveTo(-8, -24, -18, -26);
+        ctx.quadraticCurveTo(-11, -17, -6, -8);
+        ctx.closePath();
+        ctx.fill();
+
+        if (!isMini) {
+          ctx.strokeStyle = style.shade;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-5.5, -12.5);
+          ctx.lineTo(-9.5, -11);
+          ctx.moveTo(-9, -17.5);
+          ctx.lineTo(-13.5, -15.5);
+          ctx.stroke();
+        }
+        ctx.fillStyle = pulse > 0.85 ? style.eyeCore : style.hornTip;
+        ctx.beginPath();
+        ctx.arc(-18, -25.8, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'blade': {
+        ctx.fillStyle = style.hornFar;
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.quadraticCurveTo(10, -21, 24, -18);
+        ctx.quadraticCurveTo(14, -11, 5, -5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = style.hornNear;
+        ctx.beginPath();
+        ctx.moveTo(-4, -7);
+        ctx.quadraticCurveTo(11, -19, 30, -13);
+        ctx.quadraticCurveTo(16, -7, 4, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = style.eyeCore;
+        ctx.beginPath();
+        ctx.moveTo(2, -7.2);
+        ctx.quadraticCurveTo(14, -13.5, 25, -12.6);
+        ctx.quadraticCurveTo(14, -11, 2, -5.8);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'stag': {
+        ctx.strokeStyle = style.hornFar;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(2, -9);
+        ctx.quadraticCurveTo(10, -23, 21, -26);
+        ctx.moveTo(11, -21);
+        ctx.lineTo(13, -31);
         ctx.stroke();
+
+        ctx.strokeStyle = style.hornNear;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-3, -9);
+        ctx.quadraticCurveTo(-5, -25, 6, -34);
+        ctx.moveTo(-1, -21);
+        ctx.lineTo(-10, -28);
+        ctx.stroke();
+
+        // Luminous jade leaf buds on antler tips
+        ctx.fillStyle = style.hornTip;
+        const buds: [number, number][] = [
+          [21, -26],
+          [13, -31],
+          [6, -34],
+          [-10, -28],
+        ];
+        for (const [bx, by] of buds) {
+          ctx.beginPath();
+          ctx.arc(bx, by, isMini ? 2.8 : 2.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'crescent': {
+        ctx.fillStyle = style.hornFar;
+        ctx.beginPath();
+        ctx.moveTo(2, -9);
+        ctx.quadraticCurveTo(16, -24, 24, -15);
+        ctx.quadraticCurveTo(14, -17, 6, -7);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = style.hornNear;
+        ctx.beginPath();
+        ctx.moveTo(-2, -9);
+        ctx.quadraticCurveTo(0, -30, 14, -34);
+        ctx.quadraticCurveTo(5, -23, 2, -9);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = style.hornTip;
+        ctx.beginPath();
+        ctx.arc(14, -33.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'tiara': {
+        // Angular gilded sun-tiara crown crest with radiant peak gem
+        ctx.fillStyle = style.hornFar;
+        ctx.beginPath();
+        ctx.moveTo(-5, -9);
+        ctx.lineTo(1, -30);
+        ctx.lineTo(6, -15);
+        ctx.lineTo(16, -27);
+        ctx.lineTo(10, -8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = style.hornNear;
+        ctx.beginPath();
+        ctx.moveTo(-8, -8);
+        ctx.lineTo(-4, -27);
+        ctx.lineTo(3, -13);
+        ctx.lineTo(9, -31);
+        ctx.lineTo(8, -7);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.arc(0, -16.5, isMini ? 3.2 : 2.9, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'lightning': {
+        ctx.strokeStyle = style.hornFar;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(2, -9);
+        ctx.lineTo(8, -19);
+        ctx.lineTo(3, -21);
+        ctx.lineTo(14, -31);
+        ctx.stroke();
+
+        ctx.strokeStyle = style.hornNear;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-3, -9);
+        ctx.lineTo(5, -20);
+        ctx.lineTo(-1, -22);
+        ctx.lineTo(16, -34);
+        ctx.stroke();
+
+        ctx.fillStyle = style.hornTip;
+        ctx.beginPath();
+        ctx.arc(16, -34, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'fox': {
+        // Tall petal-tipped spirit ears paired with sleek curved accent horn
+        for (const [ex, tipX, tipY] of [
+          [4, 18, -28],
+          [-2, 7, -33],
+        ] as [number, number, number][]) {
+          ctx.fillStyle = style.core;
+          ctx.beginPath();
+          ctx.moveTo(ex + 4.5, -8);
+          ctx.lineTo(tipX, tipY);
+          ctx.lineTo(ex - 4.5, -8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = style.hornNear;
+          ctx.beginPath();
+          ctx.moveTo(ex + 2.2, -9);
+          ctx.lineTo(tipX - 2, tipY + 6);
+          ctx.lineTo(ex - 2.2, -9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = style.hornTip;
+          ctx.beginPath();
+          ctx.arc(tipX, tipY, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'antler':
+      default: {
+        ctx.strokeStyle = style.hornFar;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.quadraticCurveTo(6, -22, 16, -24);
+        ctx.stroke();
+
+        ctx.strokeStyle = style.hornNear;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(-4, -9);
+        ctx.quadraticCurveTo(-2, -23, 8, -28);
+        ctx.stroke();
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(0, -19);
+        ctx.lineTo(-7, -23);
+        ctx.stroke();
+        break;
+      }
+    }
+  }
+
+  private drawOniRuff(
+    ctx: CanvasRenderingContext2D,
+    style: OniStyleSpec,
+    tick: number,
+    phase: number
+  ): void {
+    switch (style.ruff) {
+      case 'flame': {
+        for (let m = 0; m < 4; m++) {
+          const my = -8.5 + m * 6.2;
+          const sway = Math.sin(tick * 0.19 + m + phase) * 2;
+          ctx.fillStyle = m % 2 === 0 ? style.smokeInner : style.accent;
+          ctx.beginPath();
+          ctx.moveTo(8, my - 3.6);
+          ctx.quadraticCurveTo(18, my - 2 + sway, 23, my + sway);
+          ctx.quadraticCurveTo(16, my + 3.8 + sway * 0.6, 8, my + 3.6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
+      case 'cheekfin': {
+        for (let f = 0; f < 3; f++) {
+          const fy = -5 + f * 5.2;
+          ctx.fillStyle = f === 1 ? style.belly : style.smokeInner;
+          ctx.beginPath();
+          ctx.moveTo(6, fy - 2.6);
+          ctx.quadraticCurveTo(15, fy - 3 + Math.sin(tick * 0.25 + f + phase) * 1.6, 22, fy + 1);
+          ctx.quadraticCurveTo(13, fy + 3, 6, fy + 2.6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
+      case 'fern': {
+        for (let l = 0; l < 4; l++) {
+          const ly = -8 + l * 5.5;
+          const sway = Math.sin(tick * 0.14 + l * 0.7 + phase) * 1.5;
+          ctx.fillStyle = l % 2 === 0 ? style.belly : style.smokeInner;
+          ctx.beginPath();
+          ctx.ellipse(12, ly + sway, 7.2, 3.2, -0.35 + l * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'cloud': {
+        const puffs: [number, number, number, string][] = [
+          [10, -8, 6.2, style.belly],
+          [15, -2, 6.6, style.smokeInner],
+          [13, 5, 6.2, style.belly],
+          [7, 10, 5.2, style.core],
+        ];
+        for (const [mx, my, mr, col] of puffs) {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(mx, my + Math.sin(tick * 0.12 + my * 0.5 + phase) * 1.4, mr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'sunray': {
+        for (let r = 0; r < 5; r++) {
+          const ang = -0.95 + r * 0.46;
+          const len = r === 2 ? 23 : 19;
+          ctx.fillStyle = r % 2 === 0 ? style.hornNear : style.accent;
+          ctx.beginPath();
+          ctx.moveTo(6 + Math.cos(ang - 0.14) * 5, Math.sin(ang - 0.14) * 5);
+          ctx.lineTo(6 + Math.cos(ang) * len, Math.sin(ang) * len);
+          ctx.lineTo(6 + Math.cos(ang + 0.14) * 5, Math.sin(ang + 0.14) * 5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
+      case 'petal': {
+        for (let p = 0; p < 4; p++) {
+          ctx.fillStyle = p % 2 === 0 ? style.hornNear : style.belly;
+          ctx.beginPath();
+          ctx.ellipse(12, -7 + p * 5.2, 6.4, 3.6, 0.35 - p * 0.18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'mane':
+      default: {
+        const manePuffs: [number, number, number, string][] = [
+          [11, -7, 6.4, style.smokeInner],
+          [14, 0, 6.0, style.belly],
+          [10, 8, 6.0, style.smokeInner],
+          [4, 11, 4.8, style.core],
+        ];
+        for (const [mx, my, mr, col] of manePuffs) {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(mx, my + Math.sin(tick * 0.13 + my + phase) * 1.2, mr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      }
+    }
+  }
+
+  private drawOniWing(
+    ctx: CanvasRenderingContext2D,
+    style: OniStyleSpec,
+    px: number,
+    py: number,
+    r: number,
+    i: number,
+    tick: number,
+    phase: number
+  ): void {
+    if (style.wing === 'none' || i > 1) return;
+    const flap = Math.sin(tick * (style.wing === 'gale' ? 0.22 : 0.17) - i * 0.65 + phase) * 4.0;
+    const wingH = i === 0 ? 19 : 13.5;
+
+    if (style.wing === 'membrane') {
+      // Broad bat-like bronze dragon wing with warm gilded rib edge
+      ctx.fillStyle = style.smokeInner;
+      ctx.beginPath();
+      ctx.moveTo(px - 2, py - r * 0.3);
+      ctx.lineTo(px + 9, py - wingH - flap);
+      ctx.lineTo(px + 22, py - wingH * 0.72 - flap * 0.85);
+      ctx.quadraticCurveTo(px + 13, py - wingH * 0.4 - flap * 0.4, px + 14, py - r * 0.15);
+      ctx.quadraticCurveTo(px + 6, py - r * 0.5, px + 2, py - r * 0.25);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = style.hornNear;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px - 1, py - r * 0.3);
+      ctx.lineTo(px + 9, py - wingH - flap);
+      ctx.lineTo(px + 21, py - wingH * 0.72 - flap * 0.85);
+      ctx.stroke();
+    } else if (style.wing === 'phoenix') {
+      // Layered silk-feathered dorsal wing plumes
+      ctx.fillStyle = style.belly;
+      ctx.beginPath();
+      ctx.moveTo(px - 1, py - r * 0.3);
+      ctx.quadraticCurveTo(px + 7, py - wingH - flap, px + 23, py - wingH + 5 - flap * 1.05);
+      ctx.quadraticCurveTo(px + 13, py - wingH * 0.35 - flap * 0.3, px + 6, py - r * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = style.accent;
+      ctx.beginPath();
+      ctx.moveTo(px, py - r * 0.42);
+      ctx.quadraticCurveTo(px + 6, py - wingH * 0.72 - flap * 0.75, px + 16, py - wingH * 0.58 - flap * 0.85);
+      ctx.quadraticCurveTo(px + 8, py - r * 0.3, px + 4, py - r * 0.25);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Sleek swept gale wing-fin
+      ctx.fillStyle = style.belly;
+      ctx.beginPath();
+      ctx.moveTo(px - 2, py - r * 0.35);
+      ctx.quadraticCurveTo(px + 6, py - wingH - flap, px + 21, py - wingH + 6 - flap * 0.9);
+      ctx.quadraticCurveTo(px + 12, py - wingH * 0.35 - flap * 0.3, px + 5, py - r * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = style.accent;
+      ctx.beginPath();
+      ctx.moveTo(px, py - r * 0.45);
+      ctx.quadraticCurveTo(px + 7, py - wingH * 0.7 - flap * 0.6, px + 15, py - wingH * 0.55 - flap * 0.8);
+      ctx.quadraticCurveTo(px + 8, py - r * 0.3, px + 3, py - r * 0.25);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  private drawOniCrest(
+    ctx: CanvasRenderingContext2D,
+    style: OniStyleSpec,
+    px: number,
+    py: number,
+    r: number,
+    i: number,
+    isEnraged: boolean
+  ): void {
+    ctx.fillStyle = style.accent;
+    switch (style.crest) {
+      case 'flame': {
+        ctx.beginPath();
+        ctx.moveTo(px - 3.6, py - r * 0.5);
+        ctx.lineTo(px + 0.5, py - r - (i < 3 ? 6.6 : 4.2));
+        ctx.lineTo(px + 4.4, py - r * 0.45);
+        ctx.closePath();
+        ctx.fill();
+        if (i < 3) {
+          ctx.fillStyle = style.eyeCore;
+          ctx.beginPath();
+          ctx.moveTo(px - 1.4, py - r * 0.6);
+          ctx.lineTo(px + 0.4, py - r - 3.5);
+          ctx.lineTo(px + 2.2, py - r * 0.55);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
+      case 'fin': {
+        ctx.beginPath();
+        ctx.moveTo(px - 3.5, py - r * 0.45);
+        ctx.quadraticCurveTo(px + 3.5, py - r - 4.8, px + 7.6, py - r * 0.25);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'leaf': {
+        ctx.beginPath();
+        ctx.moveTo(px - 3.4, py - r * 0.55);
+        ctx.quadraticCurveTo(px + 1.5, py - r - 7, px + 5.2, py - r * 0.45);
+        ctx.quadraticCurveTo(px + 1.2, py - r - 1.5, px - 3.4, py - r * 0.55);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'cloud': {
+        ctx.fillStyle = style.belly;
+        ctx.beginPath();
+        ctx.arc(px + 0.8, py - r - 1.8, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.arc(px - 0.5, py - r - 3.2, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'diamond': {
+        ctx.beginPath();
+        ctx.moveTo(px, py - r - 6.2);
+        ctx.lineTo(px + 4, py - r * 0.65);
+        ctx.lineTo(px, py - r * 0.35);
+        ctx.lineTo(px - 4, py - r * 0.65);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'crystal': {
+        ctx.beginPath();
+        ctx.moveTo(px - 3.8, py - r * 0.45);
+        ctx.lineTo(px - 1.0, py - r - (i < 3 ? 7.8 : 5));
+        ctx.lineTo(px + 1.8, py - r - 2.6);
+        ctx.lineTo(px + 4.2, py - r * 0.45);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'classic':
+      default: {
+        ctx.beginPath();
+        ctx.moveTo(px - 3.2, py - r * 0.55);
+        ctx.lineTo(px + 0.5, py - r - (isEnraged && i < 3 ? 6.2 : 4.6));
+        ctx.lineTo(px + 3.8, py - r * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+    }
+  }
+
+  private drawOniTailTip(
+    ctx: CanvasRenderingContext2D,
+    style: OniStyleSpec,
+    px: number,
+    py: number,
+    r: number,
+    flutter: number,
+    isSwift: boolean
+  ): void {
+    const tailKind = isSwift && style.tail === 'plume' ? 'swallow' : style.tail;
+    switch (tailKind) {
+      case 'swallow': {
+        ctx.fillStyle = style.smokeInner;
+        ctx.beginPath();
+        ctx.moveTo(px + 1, py);
+        ctx.quadraticCurveTo(px + 11, py - 9 + flutter * 0.5, px + 22, py - 7 + flutter);
+        ctx.lineTo(px + 13, py + flutter * 0.25);
+        ctx.lineTo(px + 22, py + 7 + flutter);
+        ctx.quadraticCurveTo(px + 11, py + 9 + flutter * 0.5, px + 1, py);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'flame': {
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.moveTo(px, py - r * 0.6);
+        ctx.quadraticCurveTo(px + 12, py - 10 + flutter * 0.6, px + 20, py - 5 + flutter);
+        ctx.quadraticCurveTo(px + 11, py - 1, px + 17, py + 4 + flutter * 0.7);
+        ctx.quadraticCurveTo(px + 9, py + 8, px, py + r * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = style.eyeCore;
+        ctx.beginPath();
+        ctx.moveTo(px + 2, py - 1.5);
+        ctx.quadraticCurveTo(px + 9, py - 3.5 + flutter * 0.3, px + 13, py + flutter * 0.5);
+        ctx.quadraticCurveTo(px + 8, py + 2.5, px + 2, py + 1.5);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'fan': {
+        ctx.fillStyle = style.belly;
+        ctx.beginPath();
+        ctx.moveTo(px + 1, py);
+        ctx.quadraticCurveTo(px + 12, py - 11 + flutter * 0.5, px + 20, py - 6 + flutter);
+        ctx.lineTo(px + 17, py - 1 + flutter * 0.6);
+        ctx.lineTo(px + 22, py + 3 + flutter);
+        ctx.quadraticCurveTo(px + 12, py + 11 + flutter * 0.5, px + 1, py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.arc(px + 15, py + flutter * 0.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'twinribbon': {
+        ctx.fillStyle = style.belly;
+        ctx.beginPath();
+        ctx.moveTo(px + 1, py - 2);
+        ctx.quadraticCurveTo(px + 12, py - 9 + flutter, px + 26, py - 5 - flutter * 0.6);
+        ctx.quadraticCurveTo(px + 12, py - 4 + flutter * 0.8, px + 1, py + 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.moveTo(px + 1, py + 1);
+        ctx.quadraticCurveTo(px + 13, py + 8 - flutter * 0.5, px + 25, py + 7 + flutter);
+        ctx.quadraticCurveTo(px + 11, py + 4 - flutter * 0.3, px + 1, py + 3);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'spear': {
+        ctx.fillStyle = style.hornNear;
+        ctx.beginPath();
+        ctx.moveTo(px + 1, py);
+        ctx.lineTo(px + 10, py - 7.5 + flutter * 0.4);
+        ctx.lineTo(px + 24, py + flutter * 0.7);
+        ctx.lineTo(px + 10, py + 7.5 + flutter * 0.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = style.accent;
+        ctx.beginPath();
+        ctx.moveTo(px + 7, py);
+        ctx.lineTo(px + 12, py - 3 + flutter * 0.4);
+        ctx.lineTo(px + 19, py + flutter * 0.6);
+        ctx.lineTo(px + 12, py + 3 + flutter * 0.4);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'chevron': {
+        ctx.fillStyle = style.hornNear;
+        ctx.beginPath();
+        ctx.moveTo(px + 1, py);
+        ctx.lineTo(px + 15, py - 9.5 + flutter * 0.5);
+        ctx.lineTo(px + 23, py - 8 + flutter);
+        ctx.lineTo(px + 13, py + flutter * 0.3);
+        ctx.lineTo(px + 23, py + 8 + flutter);
+        ctx.lineTo(px + 15, py + 9.5 + flutter * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+      case 'triple': {
+        const plumes: [number, number, string][] = [
+          [-9, 22, style.smokeInner],
+          [0, 26, style.accent],
+          [9, 20, style.hornNear],
+        ];
+        for (const [angY, len, col] of plumes) {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(px + 1, py);
+          ctx.quadraticCurveTo(px + len * 0.55, py + angY * 0.65 + flutter * 0.6, px + len, py + angY + flutter);
+          ctx.quadraticCurveTo(px + len * 0.45, py + angY * 0.15 + flutter * 0.4, px + 1, py + 2.2);
+          ctx.closePath();
+          ctx.fill();
+        }
+        break;
+      }
+      case 'plume':
+      default: {
+        ctx.fillStyle = style.smokeInner;
+        ctx.beginPath();
+        ctx.moveTo(px + 1, py - r * 0.55);
+        ctx.quadraticCurveTo(px + 14, py - 7 + flutter * 0.6, px + 19, py + flutter);
+        ctx.quadraticCurveTo(px + 12, py + 8 + flutter * 0.5, px + 1, py + r * 0.55);
+        ctx.closePath();
+        ctx.fill();
+        break;
       }
     }
   }
@@ -6355,523 +7342,470 @@ export class DragonRenderer {
   private drawOniMask(ctx: CanvasRenderingContext2D, cloud: StormCloud, tick: number): void {
     const isEnraged = cloud.kind === 'thunder';
     const isSwift = cloud.kind === 'gale';
+    const style = resolveOniStyle(cloud);
 
     ctx.save();
     ctx.translate(cloud.x, cloud.y);
     ctx.scale(cloud.scale, cloud.scale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
-    // Ink-smoke plumes & rank trail always flow straight backward behind the mask
-    this.drawOniSmoke(ctx, cloud, tick, isEnraged, isSwift);
+    // Ambient soft radial glow behind each dragon head (cached sprite blit)
+    const glowPulse = Math.sin(tick * 0.1 + cloud.phase) * 0.06;
+    const glowColor = isEnraged ? '#ff5a49' : style.accent;
+    this.drawGlow(
+      ctx,
+      -6,
+      0,
+      isEnraged ? 42 : isSwift ? 38 : 34,
+      glowColor,
+      (isEnraged ? 0.44 : isSwift ? 0.36 : 0.3) + glowPulse
+    );
+
+    // Layered soft jewel spirit smoke & rank cues flow behind the serpentine body
+    this.drawOniSmoke(ctx, cloud, style, tick, isEnraged, isSwift);
 
     if (isEnraged) {
-      this.drawEnragedOni(ctx, cloud, tick);
+      this.drawEnragedOni(ctx, cloud, style, tick);
     } else if (isSwift) {
-      this.drawSwiftOni(ctx, cloud, tick);
+      this.drawSwiftOni(ctx, cloud, style, tick);
     } else {
-      this.drawScoutOni(ctx, cloud, tick);
+      this.drawScoutOni(ctx, cloud, style, tick);
     }
 
     ctx.restore();
   }
 
+  private drawOniSerpentTail(
+    ctx: CanvasRenderingContext2D,
+    style: OniStyleSpec,
+    tick: number,
+    phase: number,
+    rank: 'scout' | 'enraged' | 'swift'
+  ): void {
+    const baseAlpha = ctx.globalAlpha;
+    const count = rank === 'scout' ? 5 : 6;
+    const startX = -1;
+    const spacing = rank === 'swift' ? 8.8 : rank === 'enraged' ? 8.1 : 8.2;
+    const baseRadius = rank === 'swift' ? 9.6 : rank === 'enraged' ? 11.0 : 10.2;
+    const taper = rank === 'swift' ? 1.26 : rank === 'enraged' ? 1.4 : 1.45;
+    const waveSpeed = rank === 'swift' ? 0.24 : rank === 'enraged' ? 0.15 : 0.115;
+    const waveAmp = rank === 'swift' ? 2.0 : rank === 'enraged' ? 3.1 : 2.8;
+    const waveStep = rank === 'swift' ? 0.86 : rank === 'enraged' ? 0.78 : 0.72;
+    const stretchX = rank === 'swift' ? 1.22 : rank === 'enraged' ? 1.05 : 1.02;
+    const stretchY = rank === 'swift' ? 0.82 : rank === 'enraged' ? 1.02 : 1.0;
+
+    for (let i = count - 1; i >= 0; i--) {
+      const px = startX + i * spacing;
+      const py =
+        Math.sin(tick * waveSpeed - i * waveStep + phase) *
+        (waveAmp + Math.min(i * 0.35, 2.2));
+      const r = Math.max(3.1, baseRadius - i * taper);
+      const t = i / Math.max(1, count - 1);
+      // Solid near torso (inside hitbox), progressively softer translucent spirit taper behind
+      const segAlpha = 1 - t * t * (rank === 'swift' ? 0.6 : 0.48);
+      ctx.globalAlpha = baseAlpha * segAlpha;
+
+      if (i === count - 1) {
+        const flutter = Math.sin(tick * (waveSpeed * 1.25) + phase) * 4.5;
+        this.drawOniTailTip(ctx, style, px, py, r, flutter, rank === 'swift');
+      }
+
+      this.drawOniWing(ctx, style, px, py, r, i, tick, phase);
+      this.drawOniCrest(ctx, style, px, py, r, i, rank === 'enraged');
+
+      // Lineless layered segment volume: offset shade -> jewel core -> warm underside belly
+      ctx.fillStyle = style.shade;
+      ctx.beginPath();
+      ctx.ellipse(
+        px,
+        py + 1.2,
+        r * stretchX + 0.4,
+        r * stretchY + 0.4,
+        rank === 'swift' ? 0.06 : 0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      ctx.fillStyle = style.core;
+      ctx.beginPath();
+      ctx.ellipse(
+        px,
+        py,
+        r * stretchX,
+        r * stretchY,
+        rank === 'swift' ? 0.06 : 0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      ctx.fillStyle = style.belly;
+      ctx.beginPath();
+      ctx.ellipse(
+        px,
+        py + r * stretchY * 0.42,
+        r * stretchX * 0.66,
+        r * stretchY * 0.34,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = baseAlpha;
+  }
+
   private drawScoutOni(
     ctx: CanvasRenderingContext2D,
     cloud: StormCloud,
+    style: OniStyleSpec,
     tick: number
   ): void {
-    const bobTilt = Math.sin(tick * 0.048 + cloud.phase) * 0.08;
-    const eyeGlow = 0.85 + Math.sin(tick * 0.09 + cloud.phase) * 0.15;
+    const bobTilt = Math.sin(tick * 0.048 + cloud.phase) * 0.065;
+    const eyeGlow = 0.86 + Math.sin(tick * 0.09 + cloud.phase) * 0.14;
     ctx.rotate(bobTilt);
 
-    // Antique-gold curved horns (far horn behind left brow, near horn sweeping back-right)
-    ctx.lineJoin = 'round';
-    ctx.fillStyle = '#c89b44';
-    ctx.strokeStyle = '#17111f';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-16, -12);
-    ctx.quadraticCurveTo(-24, -22, -13, -25);
-    ctx.quadraticCurveTo(-15, -18, -9, -15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    this.drawOniSerpentTail(ctx, style, tick, cloud.phase, 'scout');
 
-    ctx.fillStyle = '#e9c46a';
-    ctx.beginPath();
-    ctx.moveTo(-1, -13);
-    ctx.quadraticCurveTo(9, -24, 19, -21);
-    ctx.quadraticCurveTo(13, -13, 8, -9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.save();
+    ctx.translate(-12, 0);
 
-    // Crisp gold highlight spine on near horn
-    ctx.strokeStyle = '#ffe29e';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(2, -14);
-    ctx.quadraticCurveTo(9, -20.5, 16, -19.5);
-    ctx.stroke();
+    // Optional mystic crown halo behind the head (Plum Phantasm)
+    if (style.halo) {
+      ctx.save();
+      ctx.translate(2, -1);
+      ctx.rotate(0.24 + Math.sin(tick * 0.05 + cloud.phase) * 0.06);
+      ctx.strokeStyle = style.accent;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 21, 7.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Side demon ear flare on right rim
-    ctx.fillStyle = '#241a33';
-    ctx.strokeStyle = '#d93030';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(15, -6);
-    ctx.lineTo(23, -10);
-    ctx.lineTo(20, 4);
-    ctx.lineTo(14, 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    this.drawOniHorns(ctx, style, eyeGlow);
+    this.drawOniRuff(ctx, style, tick, cloud.phase);
 
-    // Carved oval obsidian lacquer mask body facing left
-    ctx.fillStyle = '#17111f';
-    ctx.strokeStyle = '#e9c46a';
-    ctx.lineWidth = 2;
+    // Lineless classic dragon cranium & rounded snout facing left
+    ctx.fillStyle = style.shade;
     ctx.beginPath();
-    ctx.moveTo(-25, -4);
-    ctx.quadraticCurveTo(-27, 9, -14, 17);
-    ctx.quadraticCurveTo(-2, 22, 11, 16);
-    ctx.quadraticCurveTo(21, 9, 19, -5);
-    ctx.quadraticCurveTo(16, -16, 1, -18);
-    ctx.quadraticCurveTo(-18, -19, -25, -4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Raised mid-tone lacquer brow & cheekbone plate
-    ctx.fillStyle = '#241a33';
-    ctx.beginPath();
-    ctx.moveTo(-21, -5);
-    ctx.quadraticCurveTo(-12, -15, 3, -14);
-    ctx.quadraticCurveTo(14, -12, 15, -2);
-    ctx.quadraticCurveTo(6, 0, -4, 3);
-    ctx.quadraticCurveTo(-15, 0, -21, -5);
-    ctx.closePath();
+    ctx.arc(0, 1.3, 12.8, 0, Math.PI * 2);
+    ctx.moveTo(-11.5 + Math.cos(-0.05) * 9, 4.0 + Math.sin(-0.05) * 9);
+    ctx.ellipse(-11.5, 4.0, 9.0, 7.2, -0.05, 0, Math.PI * 2);
     ctx.fill();
 
-    // Vermilion war-paint: forehead diamond & curving cheek streaks
-    ctx.fillStyle = '#d93030';
+    ctx.fillStyle = style.core;
     ctx.beginPath();
-    ctx.moveTo(-7, -14);
-    ctx.lineTo(-2.5, -8.5);
-    ctx.lineTo(-7, -3.5);
-    ctx.lineTo(-11.5, -8.5);
-    ctx.closePath();
+    ctx.arc(0, 0, 12.4, 0, Math.PI * 2);
+    ctx.moveTo(-11.5 + Math.cos(-0.05) * 8.6, 2.8 + Math.sin(-0.05) * 8.6);
+    ctx.ellipse(-11.5, 2.8, 8.6, 7.0, -0.05, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#d93030';
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
+    // Soft belly & chin highlight
+    ctx.fillStyle = style.belly;
     ctx.beginPath();
-    ctx.moveTo(-22, 4);
-    ctx.quadraticCurveTo(-17, 7, -13, 12);
-    ctx.moveTo(13, 1);
-    ctx.quadraticCurveTo(7, 5, 2, 12);
-    ctx.stroke();
-
-    // Stern hooded amber almond eyes
-    ctx.fillStyle = `rgba(255, 179, 71, ${eyeGlow})`;
-    ctx.beginPath();
-    ctx.moveTo(-20, -2.5);
-    ctx.quadraticCurveTo(-14, -4.5, -9.5, -0.5);
-    ctx.quadraticCurveTo(-15, 2.2, -20, -2.5);
-    ctx.closePath();
+    ctx.ellipse(-10.5, 8.0, 5.8, 2.9, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Warm curved brow ridge
+    ctx.strokeStyle = style.accent;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(9, -2.5);
-    ctx.quadraticCurveTo(2, -4.5, -2.5, -0.5);
-    ctx.quadraticCurveTo(3.5, 2.4, 9, -2.5);
-    ctx.closePath();
+    ctx.moveTo(2, -8.5);
+    ctx.quadraticCurveTo(-3.5, -11.5, -8.8, -7);
+    ctx.stroke();
+
+    // Expressive glowing eye with dark slit pupil & glint
+    ctx.fillStyle = `rgba(${style.accentRgb}, ${eyeGlow})`;
+    ctx.beginPath();
+    ctx.ellipse(-3.6, -3.8, 4.7, 3.1, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = style.shade;
+    ctx.beginPath();
+    ctx.ellipse(-4.6, -3.8, 1.35, 2.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = style.eyeCore;
+    ctx.beginPath();
+    ctx.arc(-5.6, -4.8, 0.9, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hot glint pupils
-    ctx.fillStyle = '#fff2be';
+    // Nostril & subtle corner fang
+    ctx.fillStyle = style.accent;
     ctx.beginPath();
-    ctx.arc(-15, -1, 1.7, 0, Math.PI * 2);
-    ctx.arc(2.5, -1, 1.8, 0, Math.PI * 2);
+    ctx.arc(-16.8, 0.5, 1.4, 0, Math.PI * 2);
     ctx.fill();
-
-    // Sharp furrowed vermilion brow lines
-    ctx.strokeStyle = '#ff5a49';
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.moveTo(-21.5, -5.5);
-    ctx.lineTo(-9, -2.8);
-    ctx.moveTo(11, -5.8);
-    ctx.lineTo(-3, -2.8);
-    ctx.stroke();
-
-    // Closed stern Oni frown with compact ivory corner tusks
-    ctx.strokeStyle = '#0e0914';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(-16, 10.5);
-    ctx.quadraticCurveTo(-5, 6.5, 6, 10.5);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#d93030';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(-16, 10.5);
-    ctx.quadraticCurveTo(-5, 6.5, 6, 10.5);
-    ctx.stroke();
 
     ctx.fillStyle = '#f5ebd6';
     ctx.beginPath();
-    ctx.moveTo(-14, 9.5);
-    ctx.lineTo(-16.5, 4);
-    ctx.lineTo(-10.5, 8.2);
-    ctx.closePath();
-    ctx.moveTo(2.5, 9.5);
-    ctx.lineTo(5.5, 3.8);
-    ctx.lineTo(-0.5, 8);
+    ctx.moveTo(-11.5, 7.4);
+    ctx.lineTo(-14.2, 3.6);
+    ctx.lineTo(-9.2, 7.0);
     ctx.closePath();
     ctx.fill();
+
+    // Long swaying silk spirit whiskers
+    ctx.strokeStyle = style.hornNear;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-15.5, 4.8);
+    ctx.quadraticCurveTo(-27, 1.5 + Math.sin(tick * 0.1 + cloud.phase) * 4.5, -21, 16.5);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${style.accentRgb}, 0.72)`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-13, 7.4);
+    ctx.quadraticCurveTo(-18, 19, -5, 20.5 + Math.sin(tick * 0.1 + 1 + cloud.phase) * 3.5);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   private drawEnragedOni(
     ctx: CanvasRenderingContext2D,
     cloud: StormCloud,
+    style: OniStyleSpec,
     tick: number
   ): void {
-    const tremorY = Math.sin(tick * 0.34 + cloud.phase) * 0.9;
+    const tremorY = Math.sin(tick * 0.34 + cloud.phase) * 0.85;
     const pulse = 0.72 + Math.sin(tick * 0.19 + cloud.phase * 1.3) * 0.28;
     ctx.translate(0, tremorY);
-    ctx.rotate(-0.04 + Math.sin(tick * 0.08 + cloud.phase) * 0.05);
+    ctx.rotate(-0.04 + Math.sin(tick * 0.08 + cloud.phase) * 0.045);
 
-    // Pulsing crimson-gold spirit aura ring around Enraged Oni
-    ctx.strokeStyle = `rgba(255, 90, 73, ${0.34 + pulse * 0.3})`;
-    ctx.lineWidth = 2.1;
-    ctx.beginPath();
-    ctx.ellipse(-2, 0, 34, 24.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // Subtle pulsing soft ember aura halo behind the crown (Enraged rank tell)
+    this.drawGlow(ctx, -11, -1, 30, '#ffe29e', 0.2 + pulse * 0.16);
 
-    // Tall ringed antique-gold horns with ember tips
-    ctx.lineJoin = 'round';
-    // Far horn
-    ctx.fillStyle = '#c89b44';
-    ctx.strokeStyle = '#17111f';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-18, -12);
-    ctx.quadraticCurveTo(-28, -24, -15, -27);
-    ctx.quadraticCurveTo(-18, -18, -10, -14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ff5a49';
-    ctx.beginPath();
-    ctx.arc(-15, -26.5, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+    this.drawOniSerpentTail(ctx, style, tick, cloud.phase, 'enraged');
 
-    // Near horn
-    ctx.fillStyle = '#e9c46a';
-    ctx.strokeStyle = '#17111f';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-1, -13);
-    ctx.quadraticCurveTo(10, -28, 22, -23);
-    ctx.quadraticCurveTo(15, -15, 9, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.save();
+    ctx.translate(-13, 0);
 
-    // Bronze/vermilion decorative bands on near horn
-    ctx.strokeStyle = '#a64d24';
-    ctx.lineWidth = 2.1;
-    ctx.beginPath();
-    ctx.moveTo(4, -15);
-    ctx.lineTo(10, -12);
-    ctx.moveTo(9, -19.5);
-    ctx.lineTo(14.5, -16.5);
-    ctx.stroke();
+    // Optional mystic crown halo behind the head (Plum Phantasm)
+    if (style.halo) {
+      ctx.save();
+      ctx.translate(2, -1);
+      ctx.rotate(0.22 + Math.sin(tick * 0.07 + cloud.phase) * 0.07);
+      ctx.strokeStyle = style.accent;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 7.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    ctx.strokeStyle = '#ffe29e';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(2, -14.5);
-    ctx.quadraticCurveTo(11, -23, 19.5, -22);
-    ctx.stroke();
+    this.drawOniHorns(ctx, style, pulse);
+    this.drawOniRuff(ctx, style, tick, cloud.phase);
 
-    // Glowing ember bead on horn tip
-    ctx.fillStyle = pulse > 0.85 ? '#fff2be' : '#ff6f3d';
+    // Angular sculpted dragon skull & parted roaring jaw (lineless)
+    ctx.fillStyle = style.shade;
     ctx.beginPath();
-    ctx.arc(21.5, -22.5, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sculpted flared demon ear & gold cheek stud
-    ctx.fillStyle = '#241a33';
-    ctx.strokeStyle = '#ff5a49';
-    ctx.lineWidth = 1.9;
-    ctx.beginPath();
-    ctx.moveTo(17, -8);
-    ctx.lineTo(27, -13);
-    ctx.lineTo(24, 5);
-    ctx.lineTo(15, 8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Broader angular obsidian forged mask plate
-    ctx.fillStyle = '#17111f';
-    ctx.strokeStyle = '#ff5a49';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-28, -5);
-    ctx.lineTo(-24, 12);
-    ctx.lineTo(-10, 21);
-    ctx.lineTo(11, 18);
-    ctx.lineTo(21, 7);
-    ctx.lineTo(20, -7);
-    ctx.lineTo(9, -18);
-    ctx.lineTo(-14, -19);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Inner antique-gold hairline bezel
-    ctx.strokeStyle = '#e9c46a';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(-25, -4);
-    ctx.lineTo(-21.5, 10.5);
-    ctx.lineTo(-9.5, 18.2);
-    ctx.lineTo(9.5, 15.5);
-    ctx.lineTo(18, 6);
-    ctx.lineTo(17.5, -6);
-    ctx.lineTo(8, -15.2);
-    ctx.lineTo(-12.5, -16.2);
-    ctx.closePath();
-    ctx.stroke();
-
-    // Raised armored brow plate with gold rivets
-    ctx.fillStyle = '#2a1c3a';
-    ctx.beginPath();
-    ctx.moveTo(-23, -6);
-    ctx.lineTo(-12, -15);
-    ctx.lineTo(7, -14);
-    ctx.lineTo(16, -4);
-    ctx.lineTo(4, -1);
-    ctx.lineTo(-5, 3);
-    ctx.lineTo(-16, -1);
+    ctx.moveTo(12, -5);
+    ctx.lineTo(-1, -12.5);
+    ctx.lineTo(-21, 0.5);
+    ctx.lineTo(-16, 6);
+    ctx.lineTo(-19, 10.5);
+    ctx.lineTo(-12, 13.5);
+    ctx.lineTo(9, 11.5);
     ctx.closePath();
     ctx.fill();
 
+    ctx.fillStyle = style.core;
+    ctx.beginPath();
+    ctx.moveTo(11.5, -5.2);
+    ctx.lineTo(-1, -12.2);
+    ctx.lineTo(-20.5, -0.2);
+    ctx.lineTo(-14.5, 4.8);
+    ctx.lineTo(9, 5.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lower jaw plate
+    ctx.fillStyle = style.belly;
+    ctx.beginPath();
+    ctx.moveTo(-17.5, 9.2);
+    ctx.quadraticCurveTo(-8, 13.5, 7.5, 10.5);
+    ctx.lineTo(6.5, 7.2);
+    ctx.quadraticCurveTo(-6, 9.2, -16, 7.4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Flickering hot ember glow inside the roaring maw (unmistakable Enraged cue)
+    ctx.fillStyle = `rgba(255, 111, 61, ${0.65 + pulse * 0.3})`;
+    ctx.beginPath();
+    ctx.ellipse(-9, 6.2, 6.8, 2.5, -0.05, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#ffe29e';
     ctx.beginPath();
-    ctx.arc(-11, -11.5, 1.5, 0, Math.PI * 2);
-    ctx.arc(6, -10.5, 1.5, 0, Math.PI * 2);
+    ctx.ellipse(-9.5, 6.2, 3.6, 1.3, -0.05, 0, Math.PI * 2);
     ctx.fill();
 
-    // Fierce vermilion brow flames
-    ctx.fillStyle = '#d93030';
-    ctx.beginPath();
-    ctx.moveTo(-23, -6);
-    ctx.lineTo(-18, -14);
-    ctx.lineTo(-12, -7);
-    ctx.lineTo(-6, -16);
-    ctx.lineTo(1, -8);
-    ctx.lineTo(10, -14);
-    ctx.lineTo(14, -5);
-    ctx.lineTo(-3, -2);
-    ctx.closePath();
-    ctx.fill();
-
-    // Blazing enraged eyes with gold ember cores
-    ctx.fillStyle = '#ff5a49';
-    ctx.beginPath();
-    ctx.moveTo(-22.5, -3);
-    ctx.lineTo(-10, -1);
-    ctx.lineTo(-16.5, 3);
-    ctx.closePath();
-    ctx.moveTo(11, -3);
-    ctx.lineTo(-1.5, -1);
-    ctx.lineTo(5.5, 3);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#ffe29e';
-    ctx.beginPath();
-    ctx.moveTo(-19.5, -1.5);
-    ctx.lineTo(-12.5, -0.5);
-    ctx.lineTo(-16, 1.6);
-    ctx.closePath();
-    ctx.moveTo(8, -1.5);
-    ctx.lineTo(1.5, -0.5);
-    ctx.lineTo(5, 1.6);
-    ctx.closePath();
-    ctx.fill();
-
-    // Open roaring jaw with glowing inner ember core
-    ctx.fillStyle = '#6e1416';
-    ctx.strokeStyle = '#ff5a49';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-19, 7);
-    ctx.quadraticCurveTo(-5, 3.5, 11, 7);
-    ctx.lineTo(9, 15.5);
-    ctx.quadraticCurveTo(-5, 18.5, -17, 15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Flickering hot core inside the roar
-    ctx.fillStyle = `rgba(255, 111, 61, ${0.58 + pulse * 0.36})`;
-    ctx.beginPath();
-    ctx.ellipse(-4, 11.2, 8.5, 3.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fff2be';
-    ctx.beginPath();
-    ctx.ellipse(-4, 11.2, 4.2, 1.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Upper & lower ivory tusks framing the roar
+    // Ivory dragon fangs framing the glowing roar
     ctx.fillStyle = '#f5ebd6';
     ctx.beginPath();
-    // Upper fangs
-    ctx.moveTo(-15.5, 6.2);
-    ctx.lineTo(-13.5, 11.2);
-    ctx.lineTo(-10.8, 6);
-    ctx.moveTo(3, 6);
-    ctx.lineTo(5.8, 11.4);
-    ctx.lineTo(8, 6.5);
-    // Lower upward tusks
-    ctx.moveTo(-12, 15.6);
-    ctx.lineTo(-14.2, 9.6);
-    ctx.lineTo(-8.2, 15.6);
-    ctx.moveTo(1.2, 15.6);
-    ctx.lineTo(4.2, 9.6);
-    ctx.lineTo(6.2, 15.2);
+    ctx.moveTo(-14.8, 4.1);
+    ctx.lineTo(-13.4, 8.4);
+    ctx.lineTo(-11.4, 4.3);
+    ctx.closePath();
+    ctx.moveTo(-10.4, 8.9);
+    ctx.lineTo(-9.0, 4.8);
+    ctx.lineTo(-7.2, 8.7);
+    ctx.closePath();
+    ctx.moveTo(-6.0, 4.5);
+    ctx.lineTo(-4.7, 7.9);
+    ctx.lineTo(-3.2, 4.6);
+    ctx.closePath();
     ctx.fill();
+
+    // Fierce brow crest & blazing eye
+    ctx.fillStyle = style.accent;
+    ctx.beginPath();
+    ctx.moveTo(2.5, -8.5);
+    ctx.quadraticCurveTo(-4, -12.5, -10.5, -6.5);
+    ctx.quadraticCurveTo(-4, -7.2, 1.5, -5.8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = style.eyeCore;
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -4, 5.0, 3.0, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = style.shade;
+    ctx.beginPath();
+    ctx.ellipse(-5.4, -4, 1.35, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff8dc';
+    ctx.beginPath();
+    ctx.arc(-6.3, -4.9, 0.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sweeping ember-accent silk whiskers
+    ctx.strokeStyle = '#ff6f3d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-16, 2.8);
+    ctx.quadraticCurveTo(-28, -0.5 + Math.sin(tick * 0.14 + cloud.phase) * 4.5, -22, 16);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${style.accentRgb}, 0.78)`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-12.5, 9.8);
+    ctx.quadraticCurveTo(-18, 20, -4, 21 + Math.sin(tick * 0.13 + 1.2 + cloud.phase) * 3.5);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   private drawSwiftOni(
     ctx: CanvasRenderingContext2D,
     cloud: StormCloud,
+    style: OniStyleSpec,
     tick: number
   ): void {
-    const glide = -0.15 + Math.sin(tick * 0.11 + cloud.phase) * 0.045;
+    const glide = -0.1 + Math.sin(tick * 0.11 + cloud.phase) * 0.04;
     ctx.rotate(glide);
 
-    // Swept-back bladed antique-gold horns (slicing horizontally like speed fins)
-    ctx.lineJoin = 'round';
-    ctx.fillStyle = '#c89b44';
-    ctx.strokeStyle = '#17111f';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-12, -11);
-    ctx.lineTo(14, -22);
-    ctx.lineTo(4, -10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    this.drawOniSerpentTail(ctx, style, tick, cloud.phase, 'swift');
 
-    ctx.fillStyle = '#e9c46a';
-    ctx.beginPath();
-    ctx.moveTo(1, -11);
-    ctx.lineTo(31, -17);
-    ctx.lineTo(16, -4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.save();
+    ctx.translate(-14, 0);
 
-    ctx.strokeStyle = '#ffe29e';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(5, -10);
-    ctx.lineTo(28, -15.5);
-    ctx.stroke();
+    // Optional mystic crown halo behind the head (Plum Phantasm)
+    if (style.halo) {
+      ctx.save();
+      ctx.translate(2, -1);
+      ctx.rotate(0.14 + Math.sin(tick * 0.08 + cloud.phase) * 0.05);
+      ctx.strokeStyle = style.accent;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 20, 6.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Narrow aerodynamic obsidian demon mask with sharp chin keel
-    ctx.fillStyle = '#17111f';
-    ctx.strokeStyle = '#e9c46a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-32, 0); // piercing brow/snout prow
-    ctx.lineTo(-14, -14);
-    ctx.lineTo(14, -11);
-    ctx.lineTo(22, -1);
-    ctx.lineTo(14, 12);
-    ctx.lineTo(-9, 16);
-    ctx.lineTo(-24, 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    this.drawOniHorns(ctx, style, 0.9);
+    this.drawOniRuff(ctx, style, tick, cloud.phase);
 
-    // Sleek raised obsidian cheek fin
-    ctx.fillStyle = '#241a33';
+    // Tapered aerodynamic dragon prow skull (lineless)
+    ctx.fillStyle = style.shade;
     ctx.beginPath();
-    ctx.moveTo(-29, 0);
-    ctx.lineTo(-13, -11.5);
-    ctx.lineTo(12, -8.5);
-    ctx.lineTo(16, -1);
-    ctx.lineTo(-12, 1.5);
+    ctx.moveTo(-22, 0.8);
+    ctx.quadraticCurveTo(-11, -9.8, 6, -9);
+    ctx.quadraticCurveTo(14, -4, 12, 4.5);
+    ctx.quadraticCurveTo(3, 10.6, -12, 8.8);
     ctx.closePath();
     ctx.fill();
 
-    // Bold horizontal vermilion war-paint slash sweeping across the face
-    ctx.fillStyle = '#d93030';
+    ctx.fillStyle = style.core;
     ctx.beginPath();
-    ctx.moveTo(-26, -3.5);
-    ctx.lineTo(19, -5.5);
-    ctx.lineTo(16, 1.5);
-    ctx.lineTo(-23, 2);
+    ctx.moveTo(-21.5, 0);
+    ctx.quadraticCurveTo(-10.5, -9.5, 5.5, -8.6);
+    ctx.quadraticCurveTo(13, -3.5, 11, 3.6);
+    ctx.quadraticCurveTo(2.5, 9.2, -11.5, 7.2);
     ctx.closePath();
     ctx.fill();
 
-    // Glowing piercing eye slits with trailing amber streak
-    ctx.fillStyle = '#ffe29e';
+    // Underside jaw sheen
+    ctx.fillStyle = style.belly;
     ctx.beginPath();
-    ctx.moveTo(-22, -2);
-    ctx.lineTo(-8, -0.5);
-    ctx.lineTo(-18, 2);
-    ctx.closePath();
-    ctx.moveTo(-1, -1.5);
-    ctx.lineTo(13, -3.5);
-    ctx.lineTo(4, 1);
+    ctx.ellipse(-5, 6.2, 7.8, 2.5, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Luminous crest stripe sweeping across brow
+    ctx.fillStyle = style.accent;
+    ctx.beginPath();
+    ctx.moveTo(-14, -4);
+    ctx.quadraticCurveTo(-2, -7.2, 10.5, -4);
+    ctx.quadraticCurveTo(0, -1.8, -11.5, -1);
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = '#ff5a49';
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = 'round';
+    // Glowing piercing eye slit + trailing accent wind-streak
+    ctx.fillStyle = style.eyeCore;
     ctx.beginPath();
-    ctx.moveTo(13, -2.5);
-    ctx.lineTo(29, -4.5);
-    ctx.stroke();
-
-    // Sharp vermilion brow crest
-    ctx.fillStyle = '#ff5a49';
-    ctx.beginPath();
-    ctx.moveTo(-15, -12.5);
-    ctx.lineTo(-5, -9);
-    ctx.lineTo(-12, -7);
+    ctx.moveTo(-11.5, -1.4);
+    ctx.quadraticCurveTo(-4.8, -3.2, -0.5, -0.4);
+    ctx.quadraticCurveTo(-6, 2.0, -11.5, -1.4);
     ctx.closePath();
     ctx.fill();
 
-    // Taut snarling mouth with swept ivory fang
-    ctx.strokeStyle = '#0e0914';
-    ctx.lineWidth = 2.8;
+    ctx.fillStyle = `rgba(${style.accentRgb}, 0.82)`;
     ctx.beginPath();
-    ctx.moveTo(-20, 7.5);
-    ctx.lineTo(9, 7);
-    ctx.stroke();
+    ctx.moveTo(-1, -0.8);
+    ctx.quadraticCurveTo(11, -2.5, 22, -3.5);
+    ctx.quadraticCurveTo(10, 0.5, -1, 0.6);
+    ctx.closePath();
+    ctx.fill();
 
+    // Compact swept ivory cheek fang
     ctx.fillStyle = '#f5ebd6';
     ctx.beginPath();
-    ctx.moveTo(-16, 7.4);
-    ctx.lineTo(-13, 3);
-    ctx.lineTo(-10, 7.3);
-    ctx.closePath();
-    ctx.moveTo(-1, 7.2);
-    ctx.lineTo(3.5, 2.2);
-    ctx.lineTo(6, 7.1);
+    ctx.moveTo(-12.5, 5.4);
+    ctx.lineTo(-10.2, 2.2);
+    ctx.lineTo(-8.5, 5.4);
     ctx.closePath();
     ctx.fill();
+
+    // Fast streaming silk whiskers pulled sharply back along slipstream
+    ctx.strokeStyle = style.accent;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-17, 2.2);
+    ctx.quadraticCurveTo(-6, 8 + Math.sin(tick * 0.24 + cloud.phase) * 2.5, 16, 12.5);
+    ctx.stroke();
+
+    ctx.strokeStyle = style.eyeCore;
+    ctx.globalAlpha = ctx.globalAlpha * 0.72;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-13, 5.8);
+    ctx.quadraticCurveTo(-2, 13, 12, 16 + Math.sin(tick * 0.22 + 1 + cloud.phase) * 2.2);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   private drawDragon(

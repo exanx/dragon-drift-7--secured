@@ -44,22 +44,24 @@ export function HudOverlay({
         <div className="w-full flex items-start justify-between gap-3">
           {/* Left: Light score, Best, Hearts / Zen Flight & Harmony sockets */}
           <div className="flex flex-col gap-1.5 min-w-0">
-            <div className="flex items-baseline gap-2.5">
-              <span
-                data-testid="hud-score"
-                className="font-bold tabular-nums hud-stroke leading-none hud-score-num"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  color: '#fff9ec',
-                }}
-              >
-                {Math.round(hud.score)}
-              </span>
-              <span className="text-xs font-semibold tracking-[0.02em] text-[#ffd98a] hud-text-shadow">
-                Light
-              </span>
-              <span className="text-xs font-medium tabular-nums text-[#ffe9cc]/76 hud-text-shadow whitespace-nowrap">
-                · Best {Math.round(hud.bestScore)}
+            <div className="flex flex-col gap-0.5">
+              <div className="flex items-baseline gap-2">
+                <span
+                  data-testid="hud-score"
+                  className="font-bold tabular-nums hud-stroke leading-none hud-score-num"
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    color: '#fff9ec',
+                  }}
+                >
+                  {Math.round(hud.score)}
+                </span>
+                <span className="text-xs font-semibold tracking-[0.02em] text-[#ffd98a] hud-text-shadow">
+                  Light
+                </span>
+              </div>
+              <span className="text-[11px] font-medium tabular-nums leading-tight text-[#ffe9cc]/76 hud-text-shadow whitespace-nowrap">
+                Best {Math.round(hud.bestScore)}
               </span>
             </div>
 
@@ -111,11 +113,8 @@ export function HudOverlay({
 
           {/* Right: Tail counter with sculpted brass gauge + 44x44px lacquer medallions */}
           <div className="flex items-start gap-2 shrink-0">
-            <div className="flex flex-col items-end justify-center pt-1 pr-1.5">
+            <div className="flex flex-col items-end justify-center pt-0.5 pr-1.5">
               <div className="flex items-baseline gap-1.5">
-                <span className="text-[11px] font-medium tabular-nums text-[#9ef0e4]/78 hud-text-shadow whitespace-nowrap">
-                  Best {hud.bestTail} ·
-                </span>
                 <span className="text-xs font-medium text-[#ffe6bc]/86 hud-text-shadow">
                   Tail
                 </span>
@@ -127,7 +126,10 @@ export function HudOverlay({
                   {hud.tailLength}
                 </span>
               </div>
-              <div className="mt-1.5 flex items-center gap-1" aria-hidden="true">
+              <span className="mt-0.5 text-[10px] font-medium tabular-nums leading-tight text-[#9ef0e4]/78 hud-text-shadow whitespace-nowrap">
+                Best {hud.bestTail}
+              </span>
+              <div className="mt-1 flex items-center gap-1" aria-hidden="true">
                 <div className="silk-well w-14 h-[5px] rounded-full overflow-hidden p-[0.5px]">
                   <div
                     className="h-full rounded-full transition-transform duration-150 origin-left"

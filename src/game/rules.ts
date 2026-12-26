@@ -22,6 +22,7 @@ import {
   GameMode,
   MAGNET_DURATION_TICKS,
   MAX_LIVES,
+  ONI_STYLE_IDS,
   ORB_COLORS,
   OrbColor,
   PersistentStats,
@@ -689,6 +690,7 @@ export function stepSimulation(
         sweepFreq: kind === 'thunder' ? difficulty.enragedSweepFreq : undefined,
         sweepAmp: kind === 'thunder' ? difficulty.thunderBobAmp : undefined,
         aimLocked: false,
+        style: ONI_STYLE_IDS[Math.floor(rng() * ONI_STYLE_IDS.length) % ONI_STYLE_IDS.length],
       });
     };
 
@@ -977,7 +979,7 @@ export function stepSimulation(
         cloud.aimLocked = true;
       }
       cloud.warned = true;
-      events.push({ type: 'cloud_warn', y: cloud.baseY });
+      events.push({ type: 'cloud_warn', y: cloud.baseY, style: cloud.style });
     }
 
     if (cloud.kind === 'thunder') {
