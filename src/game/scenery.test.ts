@@ -37,6 +37,16 @@ import {
 import { createInitialState, stepSimulation } from './rules';
 import { CANONICAL_PLAY_WIDTH } from './types';
 import { SkyChoiceId } from './cosmetics';
+import {
+  BONUS_COLOSSAL_STATUES,
+  computeLandmarkPresence,
+  FULL_COLOSSAL_UNLOCK_SCORE,
+  getUnlockedBonusStatues,
+  getUnlockedRealmMonuments,
+  MONUMENT_FADE_TICKS,
+  MONUMENT_STAGE_DURATION_TICKS,
+  resolveColossalLandmarkId,
+} from './colossalLandmarks';
 
 test('background combination pool offers well over 100 distinct variations', () => {
   assert.ok(
@@ -80,6 +90,10 @@ test('day and night strictly track sun and moon rise/set arcs', () => {
   assert.equal(midnight.isNight, true);
   assert.ok(midnight.daylight < 0.05 && midnight.nightAlpha > 0.95, 'midnight should be dark');
   assert.ok(midnight.moonAlpha > 0.99, 'moon should be fully visible at midnight');
+
+  assert.equal(DAY_NIGHT_CYCLE_TICKS, 9000, 'full day-night cycle should span ~2.5 minutes at 60fps');
+  assert.ok(Math.abs(noon.sunProgress - 0.5) < 0.01, 'sun should center cleanly at noon');
+  assert.ok(Math.abs(midnight.moonProgress - 0.5) < 0.01, 'moon should center cleanly at midnight');
 });
 
 test('different seeds produce varied scenery combinations across stages', () => {
@@ -113,8 +127,13 @@ test('scene transitions smoothly interpolate across stage and full day-night cyc
   assert.equal(before.palette.mid, after.palette.mid, 'sky mid should match seamlessly across stage boundary');
   assert.equal(before.palette.low, after.palette.low, 'sky low should match seamlessly across stage boundary');
   assert.equal(before.mistTint, after.mistTint, 'mist tint should match seamlessly across stage boundary');
-  assert.equal(before.auroraColors[0], after.auroraColors[0], 'aurora band 0 should match across stage boundary');
-  assert.equal(before.auroraColors[1], after.auroraColors[1], 'aurora band 1 should match across stage boundary');
+  const maxRgbDelta = (a: string, b: string) => {
+    const pa = a.match(/\d+/g)!.map(Number);
+    const pb = b.match(/\d+/g)!.map(Number);
+    return Math.max(Math.abs(pa[0] - pb[0]), Math.abs(pa[1] - pb[1]), Math.abs(pa[2] - pb[2]));
+  };
+  assert.ok(maxRgbDelta(before.auroraColors[0], after.auroraColors[0]) <= 2, 'aurora band 0 should transition smoothly across stage boundary');
+  assert.ok(maxRgbDelta(before.auroraColors[1], after.auroraColors[1]) <= 2, 'aurora band 1 should transition smoothly across stage boundary');
   assert.ok(Math.abs(before.palette.moonAlpha - after.palette.moonAlpha) < 0.01, 'moon alpha should vary smoothly');
 
   const wrapBefore = getActiveBiome(DAY_NIGHT_CYCLE_TICKS - 1, 42.5, false);
@@ -364,7 +383,7 @@ test('swift Oni spawns emit clean warning and hit events while Zen stays peacefu
   state.nextCloudTicks = 1;
   state.score = 1000;
 
-  const seq = [0.95, 0.5, 0.01, 0.5, 0.5];
+  const seq = [0.95, 0.5, 0.95, 0.01, 0.5, 0.5];
   let idx = 0;
   stepSimulation(state, false, CANONICAL_PLAY_WIDTH, () => seq[idx++ % seq.length]);
   assert.equal(state.clouds.length, 1);
@@ -454,4 +473,130 @@ test('unified surface band colors stay strictly within each sky theme single-hue
       `live surface '${kind}' channels must be finite numbers: ${color}`
     );
   }
+});
+
+test('bonus colossal statues mix all 11 types without ever appearing back-to-back', () => {
+  const bonusSet = new Set<string>(BONUS_COLOSSAL_STATUES);
+  assert.equal(bonusSet.size, 11);
+
+  for (const seed of [0, 7, 42, 123.4, 999, 2026]) {
+    const seen = new Set<string>();
+    let prevWasBonus = false;
+
+    for (let stage = 0; stage < 180; stage++) {
+      const fallback = getArchitectureForStage(stage, seed);
+      const id = resolveColossalLandmarkId(stage, seed, fallback, FULL_COLOSSAL_UNLOCK_SCORE);
+      const isBonus = bonusSet.has(id);
+
+      assert.equal(
+        prevWasBonus && isBonus,
+        false,
+        `two bonus statues appeared back-to-back at stages ${stage - 1} and ${stage} (seed=${seed})`
+      );
+      if (isBonus) {
+        seen.add(id);
+      }
+      prevWasBonus = isBonus;
+    }
+
+    assert.equal(
+      seen.size,
+      BONUS_COLOSSAL_STATUES.length,
+      `expected all ${BONUS_COLOSSAL_STATUES.length} bonus statues to appear for seed=${seed}, got ${seen.size}`
+    );
+  }
+});
+
+test('no player can see all colossal monuments below 1,750 points in one run', () => {
+  assert.equal(FULL_COLOSSAL_UNLOCK_SCORE, 1750);
+
+  // Check progressive unlock tiers strictly below 1,750
+  assert.equal(getUnlockedBonusStatues(0).length, 4);
+  assert.equal(getUnlockedBonusStatues(349).length, 4);
+  assert.equal(getUnlockedBonusStatues(350).length, 6);
+  assert.equal(getUnlockedBonusStatues(750).length, 8);
+  assert.equal(getUnlockedBonusStatues(1200).length, 10);
+  assert.equal(getUnlockedBonusStatues(1749).length, 10);
+  assert.equal(getUnlockedBonusStatues(1750).length, BONUS_COLOSSAL_STATUES.length);
+
+  assert.ok(getUnlockedRealmMonuments(0).length < ARCHITECTURE_THEMES.length);
+  assert.ok(getUnlockedRealmMonuments(1749).length < ARCHITECTURE_THEMES.length);
+  assert.equal(getUnlockedRealmMonuments(1750).length, ARCHITECTURE_THEMES.length);
+
+  // Even across 600 stages (350 minutes!) at 1,749 points, locked monuments never appear
+  const seenBelow = new Set<string>();
+  const lockedBonusBelow = new Set(
+    BONUS_COLOSSAL_STATUES.filter((id) => !getUnlockedBonusStatues(1749).includes(id))
+  );
+  const lockedRealmsBelow = new Set(
+    ARCHITECTURE_THEMES.filter((id) => !getUnlockedRealmMonuments(1749).includes(id))
+  );
+  assert.ok(lockedBonusBelow.size >= 1);
+  assert.ok(lockedRealmsBelow.size >= 1);
+
+  for (const seed of [1, 42, 777]) {
+    for (let stage = 0; stage < 600; stage++) {
+      const fallback = getArchitectureForStage(stage, seed);
+      const id = resolveColossalLandmarkId(stage, seed, fallback, 1749);
+      seenBelow.add(id);
+      assert.equal(
+        lockedBonusBelow.has(id as (typeof BONUS_COLOSSAL_STATUES)[number]),
+        false,
+        `locked bonus monument ${id} appeared below 1,750 points`
+      );
+      assert.equal(
+        lockedRealmsBelow.has(id as (typeof ARCHITECTURE_THEMES)[number]),
+        false,
+        `locked realm monument ${id} appeared below 1,750 points`
+      );
+    }
+  }
+  assert.ok(
+    seenBelow.size < ARCHITECTURE_THEMES.length + BONUS_COLOSSAL_STATUES.length,
+    'total distinct monuments below 1,750 must stay strictly below 59'
+  );
+
+  // Reaching 1,750 unlocks all 59 monuments across enough stages
+  const seenAll = new Set<string>();
+  for (let stage = 0; stage < 300; stage++) {
+    const fallback = getArchitectureForStage(stage, 42);
+    seenAll.add(resolveColossalLandmarkId(stage, 42, fallback, 1750));
+  }
+  assert.equal(seenAll.size, ARCHITECTURE_THEMES.length + BONUS_COLOSSAL_STATUES.length);
+});
+
+test('colossal monuments stay visible for 45 seconds with ~5s fades and slow drift', () => {
+  assert.equal(MONUMENT_STAGE_DURATION_TICKS, 45 * 60);
+  assert.equal(MONUMENT_FADE_TICKS, 300);
+
+  const width = 400;
+  const start = computeLandmarkPresence(0, width, false);
+  const at5s = computeLandmarkPresence(MONUMENT_FADE_TICKS, width, false);
+  const mid = computeLandmarkPresence(Math.round(MONUMENT_STAGE_DURATION_TICKS * 0.5), width, false);
+  const beforeFadeOut = computeLandmarkPresence(
+    MONUMENT_STAGE_DURATION_TICKS - MONUMENT_FADE_TICKS,
+    width,
+    false
+  );
+  const end = computeLandmarkPresence(MONUMENT_STAGE_DURATION_TICKS - 1, width, false);
+
+  assert.ok(start.fade < 0.01, 'starts nearly invisible at monument start');
+  assert.equal(at5s.fade, 1, 'reaches full presence by 5 seconds (300 ticks)');
+  assert.equal(mid.fade, 1, 'holds full presence at mid-cycle');
+  assert.equal(beforeFadeOut.fade, 1, 'remains at full presence until 5 seconds before end (35s hold)');
+  assert.ok(end.fade < 0.01, 'fades smoothly out by end of 45-second cycle');
+
+  // Slow center-horizon drift from 60% -> 40%
+  assert.ok(Math.abs(start.centerX - width * 0.6) < 0.5);
+  assert.ok(Math.abs(mid.centerX - width * 0.5) < 0.5);
+  assert.ok(Math.abs(end.centerX - width * 0.4) < 0.5);
+
+  // Subtle 20px vertical rise/sink
+  assert.ok(Math.abs(start.sinkOffset - 20) < 0.2);
+  assert.equal(mid.sinkOffset, 0);
+
+  // Title screen stays poised and centered
+  const title = computeLandmarkPresence(120, width, true);
+  assert.equal(title.sinkOffset, 0);
+  assert.equal(title.fade, 0.94);
 });

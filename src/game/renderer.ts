@@ -29,6 +29,7 @@ import {
   NEAR_STAGE_SPAN,
   realmSupportsLanterns,
   realmSupportsPetals,
+  realmSupportsSnow,
   STAGE_DURATION_TICKS,
   STAR_SCROLL_SPEED,
   SurfaceKind,
@@ -44,15 +45,20 @@ import {
 } from './cosmetics';
 import {
   CANONICAL_PLAY_WIDTH,
+  CloudRing,
   DragonSkinId,
   MAX_VISIBLE_TAIL_EXTRA,
   OniStyleId,
   OrbColor,
   SimState,
+  SkyComet,
   StormCloud,
+  TAIL_BURST_MIN_TAIL,
   WeatherKind,
   WORLD_HEIGHT,
 } from './types';
+import { getIncidentEnvelope } from './incidents';
+import { drawColossalLandmark } from './colossalLandmarks';
 
 interface PooledSpark {
   active: boolean;
@@ -349,27 +355,52 @@ function wrap(v: number, m: number): number {
   return ((v % m) + m) % m;
 }
 
+const rgbParseCache = new Map<string, [number, number, number]>();
+
 function parseRgb(color: string): [number, number, number] {
+  const cached = rgbParseCache.get(color);
+  if (cached) return cached;
+  let result: [number, number, number] = [40, 28, 60];
   const m = color.match(/\d+/g);
   if (m && m.length >= 3) {
-    return [Number(m[0]), Number(m[1]), Number(m[2])];
+    result = [Number(m[0]), Number(m[1]), Number(m[2])];
+  } else {
+    const hex = color.replace('#', '');
+    if (hex.length === 6) {
+      result = [
+        parseInt(hex.slice(0, 2), 16),
+        parseInt(hex.slice(2, 4), 16),
+        parseInt(hex.slice(4, 6), 16),
+      ];
+    }
   }
-  const hex = color.replace('#', '');
-  if (hex.length === 6) {
-    return [
-      parseInt(hex.slice(0, 2), 16),
-      parseInt(hex.slice(2, 4), 16),
-      parseInt(hex.slice(4, 6), 16),
-    ];
-  }
-  return [40, 28, 60];
+  if (rgbParseCache.size > 512) rgbParseCache.clear();
+  rgbParseCache.set(color, result);
+  return result;
 }
+
+const ONI_STAG_BUDS: readonly [number, number][] = [
+  [21, -26],
+  [13, -31],
+  [6, -34],
+  [-10, -28],
+];
+
+const ONI_FOX_EARS: readonly [number, number, number][] = [
+  [4, 18, -28],
+  [-2, 7, -33],
+];
 
 function blendRgb(base: string, target: string, amount: number): string {
   const t = Math.max(0, Math.min(1, amount));
   const [r1, g1, b1] = parseRgb(base);
   const [r2, g2, b2] = parseRgb(target);
   return `rgb(${Math.round(r1 + (r2 - r1) * t)},${Math.round(g1 + (g2 - g1) * t)},${Math.round(b1 + (b2 - b1) * t)})`;
+}
+
+function rgbaFromRgbStr(color: string, alpha: number): string {
+  const [r, g, b] = parseRgb(color);
+  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
 }
 
 const FAR_TERRAIN_BLEND_SPAN = 420; // Wide spatial blend for serene, gradual horizon transitions
@@ -920,12 +951,15 @@ export class DragonRenderer {
   private horizonMistGrad: CanvasGradient | null = null;
   private horizonMistGradKey = '';
   private waterDepthGrad: CanvasGradient | null = null;
+  private fgMistGrad: CanvasGradient | null = null;
+  private fgMistGradKey = '';
   private sceneHighlightCol = '#ffe5b8';
   private waterBandShadeGrad: CanvasGradient | null = null;
   private biolumGrad: CanvasGradient | null = null;
   private mirrorGrad: CanvasGradient | null = null;
   private mirrorGradKey = '';
   private galeGradCache = new Map<string, CanvasGradient>();
+  private enemyGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
   private vigGrad: CanvasGradient | null = null;
   private vigGradWidth = -1;
   private extGrad: CanvasGradient | null = null;
@@ -1065,15 +1099,42 @@ export class DragonRenderer {
     this.horizonMistGrad = null;
     this.horizonMistGradKey = '';
     this.waterDepthGrad = null;
+    this.fgMistGrad = null;
+    this.fgMistGradKey = '';
     this.waterBandShadeGrad = null;
     this.biolumGrad = null;
     this.mirrorGrad = null;
     this.mirrorGradKey = '';
     this.galeGradCache.clear();
+    this.enemyGradCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
     this.vigGrad = null;
     this.vigGradWidth = -1;
     this.extGrad = null;
     this.extGradKey = '';
+  }
+
+  private getCachedLinearGrad(
+    ctx: CanvasRenderingContext2D,
+    key: string,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    stops: readonly (readonly [number, string])[]
+  ): CanvasGradient {
+    let map = this.enemyGradCache.get(ctx);
+    if (!map) {
+      map = new Map<string, CanvasGradient>();
+      this.enemyGradCache.set(ctx, map);
+    }
+    const existing = map.get(key);
+    if (existing) return existing;
+    const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+    for (let i = 0; i < stops.length; i++) {
+      grad.addColorStop(stops[i][0], stops[i][1]);
+    }
+    map.set(key, grad);
+    return grad;
   }
 
   public spawnBurst(x: number, y: number, col: string, count: number, speed = 3.2): void {
@@ -1291,7 +1352,7 @@ export class DragonRenderer {
     const sunY = horizonY - arcHeight * sky.sunElevation;
     const moonX = 52 + (worldWidth - 104) * sky.moonProgress;
     const moonY = horizonY - arcHeight * sky.moonElevation;
-    const sunAlpha = smooth01((sky.sunElevation + 0.16) / 0.24);
+    const sunAlpha = smooth01((sky.sunElevation + 0.14) / 0.26);
     const moonAlpha = sky.moonAlpha;
 
     // Warm horizon glow bloom tracking the rising or setting sun (fixed cache key prevents memory churn)
@@ -1350,10 +1411,21 @@ export class DragonRenderer {
       this.drawSpectacle(ctx, worldWidth, tick, spectacle, biome);
     }
 
-    // 5. Soft distant horizon cirrus ribbons (opaque sky-matched gradient so sun/moon cleanly tuck behind)
+    // 5. Soft distant horizon cirrus ribbons harmonized to active sky
     this.drawCirrusClouds(ctx, worldWidth, tick, biome);
 
-    // 6. Far mountains (100% opaque hazy horizon silhouette)
+    // 5b. Towering atmospheric colossal crafted monument (All 48 realms + mixed bonus statues · strictly behind opaque mountains)
+    drawColossalLandmark(
+      ctx,
+      worldWidth,
+      tick,
+      biome,
+      Boolean(options.isTitle),
+      state.seed,
+      state.score
+    );
+
+    // 6. Far mountains (100% opaque hazy horizon silhouette masking monument foundations cleanly)
     this.drawFarMountains(ctx, worldWidth, tick, state.seed, biome);
 
     // 6b. Mid-ground foothills & distant treelines creating 3-plane atmospheric depth separation
@@ -1422,10 +1494,33 @@ export class DragonRenderer {
         ctx.restore();
       }
 
+      // Warm golden silk atmospheric wash during Celestial Ascent (2x Fever aura)
+      if (state.ascentTicks > 0) {
+        const ascentFade = Math.min(1, state.ascentTicks / 48);
+        const wash = ctx.createLinearGradient(0, -skyPadTop, 0, WORLD_HEIGHT);
+        wash.addColorStop(0, `rgba(255, 224, 128, ${0.14 * ascentFade})`);
+        wash.addColorStop(0.55, `rgba(255, 198, 92, ${0.09 * ascentFade})`);
+        wash.addColorStop(1, `rgba(255, 236, 170, ${0.16 * ascentFade})`);
+        ctx.fillStyle = wash;
+        ctx.fillRect(-playOriginX, -skyPadTop, worldWidth, WORLD_HEIGHT + skyPadTop + waterPadBottom);
+      }
+
+      // Back half of Jade Cloud Rings & Golden Gates (drawn behind dragon)
+      for (const ring of state.rings) {
+        const a = entityAlpha(ring.x);
+        if (a <= 0.01) continue;
+        ctx.globalAlpha = a * (ring.passed ? 0.42 : 0.96);
+        this.drawCloudRingHalf(ctx, ring, tick, 'back');
+      }
+      ctx.globalAlpha = 1;
+
       if (magnetOn) {
-        ctx.strokeStyle = mods.magnetActive && state.magnetTicks <= 0
-          ? 'rgba(255, 162, 186, 0.28)'
-          : 'rgba(191, 244, 255, 0.25)';
+        ctx.strokeStyle =
+          state.ascentTicks > 0
+            ? 'rgba(255, 226, 122, 0.34)'
+            : mods.magnetActive && state.magnetTicks <= 0
+            ? 'rgba(255, 162, 186, 0.28)'
+            : 'rgba(191, 244, 255, 0.25)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (const orb of state.stars) {
@@ -1443,7 +1538,20 @@ export class DragonRenderer {
         if (a <= 0.01) continue;
         ctx.globalAlpha = a;
         const oy = orb.y + Math.sin(tick * 0.06 + orb.phase) * 3;
-        if (orb.isCloud) {
+        if (orb.isDecoy) {
+          // Firefly Mirage harmless decoy: translucent shimmering ring, clearly NO solid inner pearl core
+          ctx.save();
+          ctx.globalAlpha = a * (0.44 + Math.sin(tick * 0.22 + orb.phase) * 0.14);
+          ctx.strokeStyle = orb.col;
+          ctx.lineWidth = 1.9;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(orb.x, oy, 9.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (orb.isWild) {
+          this.drawWildOrb(ctx, orb.x, oy, tick + orb.phase * 10);
+        } else if (orb.isCloud) {
           this.drawCloudOrb(ctx, orb.x, oy, tick + orb.phase * 10);
         } else {
           this.drawSpiritOrb(
@@ -1470,12 +1578,37 @@ export class DragonRenderer {
         }
       }
 
-      // Golden Festival Lantern pickup (+3 Light)
+      // Rare diagonal Shooting Star / Comet (+ secondary twin comet during Golden Twin Comets)
+      if (state.comet) {
+        const a = entityAlpha(state.comet.x);
+        if (a > 0.01) {
+          ctx.globalAlpha = a;
+          this.drawSkyComet(ctx, state.comet, tick);
+        }
+      }
+      if (state.extraComet) {
+        const a = entityAlpha(state.extraComet.x);
+        if (a > 0.01) {
+          ctx.globalAlpha = a;
+          this.drawSkyComet(ctx, state.extraComet, tick);
+        }
+      }
+
+      // Golden Festival Lantern pickup (+3 Light) + extra lanterns from Paper Lantern Release
       if (state.lantern) {
         const a = entityAlpha(state.lantern.x);
         if (a > 0.01) {
           ctx.globalAlpha = a;
           this.drawPickupLantern(ctx, state.lantern.x, state.lantern.y, state.lantern.col, tick, sky.landNear);
+        }
+      }
+      if (state.extraLanterns.length > 0) {
+        for (const ln of state.extraLanterns) {
+          const a = entityAlpha(ln.x);
+          if (a > 0.01) {
+            ctx.globalAlpha = a;
+            this.drawPickupLantern(ctx, ln.x, ln.y, ln.col, tick, sky.landNear);
+          }
         }
       }
 
@@ -1526,9 +1659,18 @@ export class DragonRenderer {
       ctx.restore();
     }
 
-    // Golden Only 2x subtle warm aura
-    if (!options.isTitle && renderMods.orbValueMul > 1) {
-      this.drawGlow(ctx, dragonX, dragonY, 44 * this.visualDragonScale, '#ffd966', 0.28 + Math.sin(tick * 0.12) * 0.06);
+    // Golden Only 2x / Active Wave 2x Orbs / Celestial Ascent warm aura
+    const activeOrbBoost = renderMods.orbValueMul > 1 || state.wavePhase === 'active';
+    if (!options.isTitle && (activeOrbBoost || state.ascentTicks > 0)) {
+      const ascentAlpha = state.ascentTicks > 0 ? Math.min(1, state.ascentTicks / 48) : 0;
+      this.drawGlow(
+        ctx,
+        dragonX,
+        dragonY,
+        (state.ascentTicks > 0 ? 58 : 44) * this.visualDragonScale,
+        '#ffd966',
+        Math.max(activeOrbBoost ? 0.28 : 0, ascentAlpha * 0.42) + Math.sin(tick * 0.12) * 0.06
+      );
     }
 
     // Shield / Revive Charm protective golden ring
@@ -1618,6 +1760,20 @@ export class DragonRenderer {
     );
     ctx.restore();
 
+    // Front half of Jade Cloud Rings & Golden Gates (drawn over dragon so dragon flies THROUGH)
+    if (!options.isTitle && state.rings.length > 0) {
+      ctx.save();
+      ctx.translate(playOriginX, 0);
+      for (const ring of state.rings) {
+        const a = smooth01(ring.x / 40) * smooth01((CANONICAL_PLAY_WIDTH + 80 - ring.x) / 60);
+        if (a <= 0.01) continue;
+        ctx.globalAlpha = a * (ring.passed ? 0.42 : 0.98);
+        this.drawCloudRingHalf(ctx, ring, tick, 'front');
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
     // Subtle cool edge pulse during Close Call slow-mo
     if (!options.isTitle && state.slowMoTicks > 0) {
       const slowA = Math.min(1, state.slowMoTicks / 24) * 0.22;
@@ -1626,6 +1782,46 @@ export class DragonRenderer {
       ctx.lineWidth = 12;
       ctx.strokeRect(0, -skyPadTop, worldWidth, WORLD_HEIGHT + skyPadTop + waterPadBottom);
       ctx.restore();
+    }
+
+    // Active 100-point wave edge pulse (crimson for Classic Oni wave, jade for Zen Ring Flurry)
+    if (!options.isTitle && (state.wavePhase === 'warning' || state.wavePhase === 'active')) {
+      const wavePulse = 0.5 + 0.5 * Math.sin(tick * (state.wavePhase === 'warning' ? 0.14 : 0.09));
+      const edgeAlpha = (state.wavePhase === 'warning' ? 0.12 : 0.18) + wavePulse * 0.09;
+      ctx.save();
+      ctx.strokeStyle =
+        state.mode === 'zen'
+          ? `rgba(110, 231, 216, ${edgeAlpha})`
+          : `rgba(224, 68, 78, ${edgeAlpha})`;
+      ctx.lineWidth = 14;
+      ctx.strokeRect(0, -skyPadTop, worldWidth, WORLD_HEIGHT + skyPadTop + waterPadBottom);
+      ctx.restore();
+    }
+
+    // Brief warm golden shimmer across the sky on surviving a wave / clearing a ring flurry
+    if (!options.isTitle && state.waveShimmerTicks > 0) {
+      const shimmerFade = Math.min(1, state.waveShimmerTicks / 48) * (state.waveShimmerTicks / 120);
+      ctx.save();
+      const sGrad = ctx.createLinearGradient(0, -skyPadTop, 0, WORLD_HEIGHT);
+      sGrad.addColorStop(0, `rgba(255, 232, 148, ${0.26 * shimmerFade})`);
+      sGrad.addColorStop(0.5, `rgba(255, 210, 108, ${0.14 * shimmerFade})`);
+      sGrad.addColorStop(1, `rgba(255, 240, 182, ${0.22 * shimmerFade})`);
+      ctx.fillStyle = sGrad;
+      ctx.fillRect(0, -skyPadTop, worldWidth, WORLD_HEIGHT + skyPadTop + waterPadBottom);
+      ctx.restore();
+    }
+
+    // Painterly atmosphere layer for active Random Incidents (strictly readable & low-clutter)
+    if (!options.isTitle && state.activeIncident) {
+      this.drawIncidentAtmosphere(
+        ctx,
+        state,
+        worldWidth,
+        skyPadTop,
+        waterPadBottom,
+        playOriginX,
+        tick
+      );
     }
 
     // 12–14. Playfield-space shockwave rings, sparks & floating callouts
@@ -1685,6 +1881,166 @@ export class DragonRenderer {
       ctx.fillStyle = '#ff6f91';
       ctx.fillRect(-16, -skyPadTop - 16, worldWidth + 32, WORLD_HEIGHT + skyPadTop + waterPadBottom + 32);
       ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  }
+
+  private drawIncidentAtmosphere(
+    ctx: CanvasRenderingContext2D,
+    state: SimState,
+    worldWidth: number,
+    skyPadTop: number,
+    waterPadBottom: number,
+    playOriginX: number,
+    tick: number
+  ): void {
+    const inc = state.activeIncident;
+    if (!inc) return;
+    const env = getIncidentEnvelope(inc);
+    if (env <= 0.01) return;
+
+    const totalH = WORLD_HEIGHT + skyPadTop + waterPadBottom;
+    ctx.save();
+
+    if (inc.id === 'sakura_squall') {
+      ctx.fillStyle = `rgba(255, 168, 200, ${0.09 * env})`;
+      ctx.fillRect(0, -skyPadTop, worldWidth, totalH);
+      for (let i = 0; i < 18; i++) {
+        const px = ((worldWidth - ((tick * (2.6 + (i % 3) * 0.7) + i * 97 + inc.seed) % (worldWidth + 120))) + worldWidth) % worldWidth;
+        const py = ((i * 53 + Math.sin(tick * 0.06 + i) * 34 + tick * 0.9) % (WORLD_HEIGHT - 20)) + 10;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(tick * 0.05 + i);
+        ctx.fillStyle = `rgba(255, 182, 208, ${0.68 * env})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.2, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (inc.id === 'sunshower_prism') {
+      const rx = worldWidth * 0.52;
+      const ry = WORLD_HEIGHT * 0.92;
+      const bands = [
+        'rgba(255, 130, 145, 0.14)',
+        'rgba(255, 206, 118, 0.13)',
+        'rgba(148, 240, 198, 0.13)',
+        'rgba(138, 198, 255, 0.13)',
+      ];
+      for (let b = 0; b < bands.length; b++) {
+        ctx.strokeStyle = bands[b];
+        ctx.globalAlpha = env;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 255 + b * 12, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = `rgba(220, 242, 255, ${0.32 * env})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const dx = ((worldWidth - ((tick * 5 + i * 71 + inc.seed) % (worldWidth + 60))) + worldWidth) % worldWidth;
+        const dy = ((tick * 7 + i * 47) % (WORLD_HEIGHT + 40)) - 20;
+        ctx.moveTo(dx, dy);
+        ctx.lineTo(dx - 8, dy + 18);
+      }
+      ctx.stroke();
+    } else if (inc.id === 'lantern_release') {
+      const lGrad = ctx.createLinearGradient(0, WORLD_HEIGHT * 0.45, 0, WORLD_HEIGHT);
+      lGrad.addColorStop(0, 'rgba(255, 196, 108, 0)');
+      lGrad.addColorStop(1, `rgba(255, 174, 82, ${0.18 * env})`);
+      ctx.fillStyle = lGrad;
+      ctx.fillRect(0, -skyPadTop, worldWidth, totalH);
+      for (let i = 0; i < 14; i++) {
+        const lx = (i * 119 + Math.sin(tick * 0.02 + i) * 26 + inc.seed) % worldWidth;
+        const ly = WORLD_HEIGHT - ((tick * (0.45 + (i % 4) * 0.14) + i * 63) % (WORLD_HEIGHT + 80));
+        const alpha = (0.35 + (i % 3) * 0.12) * env;
+        ctx.fillStyle = `rgba(255, 210, 122, ${alpha})`;
+        ctx.beginPath();
+        ctx.roundRect(lx - 4, ly - 5.5, 8, 11, 2.5);
+        ctx.fill();
+      }
+    } else if (inc.id === 'low_gravity') {
+      for (let i = 0; i < 16; i++) {
+        const mx = (i * 93 + inc.seed) % worldWidth;
+        const my = WORLD_HEIGHT - ((tick * (0.85 + (i % 3) * 0.35) + i * 59) % (WORLD_HEIGHT + 40));
+        ctx.fillStyle = `rgba(235, 248, 255, ${(0.42 + Math.sin(tick * 0.1 + i) * 0.16) * env})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.2 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (inc.id === 'calm_eye') {
+      ctx.fillStyle = `rgba(148, 218, 255, ${0.12 * env})`;
+      ctx.fillRect(0, -skyPadTop, worldWidth, totalH);
+      ctx.strokeStyle = `rgba(220, 246, 255, ${0.24 * env})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(worldWidth * 0.5, WORLD_HEIGHT * 0.48, 290, 175, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (inc.id === 'crosswind_gust') {
+      const dir = inc.dir ?? 1;
+      ctx.strokeStyle = `rgba(222, 244, 255, ${0.28 * env})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 14; i++) {
+        const wx = ((worldWidth - ((tick * 8 + i * 113 + inc.seed) % (worldWidth + 160))) + worldWidth) % worldWidth;
+        const wy = ((i * 51 + tick * dir * 1.4) % WORLD_HEIGHT + WORLD_HEIGHT) % WORLD_HEIGHT;
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + 66, wy - dir * 18);
+      }
+      ctx.stroke();
+    } else if (inc.id === 'tailwind_rush') {
+      ctx.strokeStyle = `rgba(255, 232, 162, ${0.26 * env})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const sx = ((worldWidth - ((tick * 13 + i * 131 + inc.seed) % (worldWidth + 180))) + worldWidth) % worldWidth;
+        const sy = (i * 57 + 28) % WORLD_HEIGHT;
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 84, sy);
+      }
+      ctx.stroke();
+    } else if (inc.id === 'firefly_mirage') {
+      for (let i = 0; i < 20; i++) {
+        const fx = (i * 89 + Math.sin(tick * 0.03 + i * 1.7) * 28 + inc.seed) % worldWidth;
+        const fy = ((i * 43 + Math.cos(tick * 0.04 + i) * 24) % (WORLD_HEIGHT - 36)) + 18;
+        const pulse = 0.45 + 0.55 * Math.sin(tick * 0.14 + i * 2.1);
+        ctx.fillStyle = `rgba(255, 228, 128, ${pulse * 0.55 * env})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.4 + pulse * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (inc.id === 'thunderhead_blackout') {
+      const flashCycle = inc.elapsedTicks % 72;
+      const isFlash = flashCycle < 6;
+      ctx.fillStyle = isFlash
+        ? `rgba(232, 238, 255, ${0.18 * env})`
+        : `rgba(12, 16, 40, ${0.42 * env})`;
+      ctx.fillRect(0, -skyPadTop, worldWidth, totalH);
+    } else if (inc.id === 'eclipse_warning') {
+      ctx.fillStyle = `rgba(26, 12, 34, ${0.26 * env})`;
+      ctx.fillRect(0, -skyPadTop, worldWidth, totalH);
+      ctx.strokeStyle = `rgba(255, 198, 96, ${0.38 * env})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(worldWidth * 0.72, WORLD_HEIGHT * 0.24, 38, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (inc.id === 'mirror_crane_duel') {
+      ctx.save();
+      ctx.translate(playOriginX, 0);
+      for (const c of state.clouds) {
+        if (c.kind === 'crane' && (c.hoverTicks ?? 0) > 0) {
+          ctx.strokeStyle = `rgba(255, 76, 86, ${0.48 * env})`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(c.x - 18, c.baseY);
+          ctx.lineTo(0, c.baseY);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
     }
 
     ctx.restore();
@@ -2027,30 +2383,32 @@ export class DragonRenderer {
     if (spectacle.kind === 'foreground_petals') {
       // Strictly limit petal sweeps to blossom/temperate realms (never deserts, glaciers, or volcanoes)
       if (!realmSupportsPetals(biome.architecture)) return;
-      // Soft sweeping luminous petals strictly along the far lower border (y >= 560, below DRAGON_MAX_Y=548)
+      // Soft sweeping curved blossom petals strictly along the far lower border (y >= 560, below DRAGON_MAX_Y=548)
       const prevAlpha = ctx.globalAlpha;
-      ctx.globalAlpha = prevAlpha * fade * 0.48;
-      const count = 12;
-      ctx.fillStyle = '#ffd0dc';
-      ctx.beginPath();
-      for (let i = 0; i < count; i += 2) {
-        const px = wrap(worldWidth * 1.2 - spectacle.progress * worldWidth * 1.5 - i * 48, worldWidth + 80) - 40;
-        const py = 562 + (i % 4) * 8 + Math.sin(tick * 0.08 + i) * 4;
-        const rot = tick * 0.05 + i;
-        ctx.moveTo(px + Math.cos(rot) * 5.2, py + Math.sin(rot) * 5.2);
-        ctx.ellipse(px, py, 5.2, 2.4, rot, 0, Math.PI * 2);
+      const count = 14;
+      const drawPetalShape = (px: number, py: number, len: number, wid: number, rot: number) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.moveTo(-len, 0);
+        ctx.quadraticCurveTo(-len * 0.15, -wid, len, 0);
+        ctx.quadraticCurveTo(-len * 0.15, wid, -len, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      for (let i = 0; i < count; i++) {
+        const isNear = i % 3 === 0;
+        const speedMul = isNear ? 1.72 : 1.38;
+        const offset = i * 54 + Math.sin(i * 4.1) * 18;
+        const px = wrap(worldWidth * 1.25 - spectacle.progress * worldWidth * speedMul - offset, worldWidth + 110) - 55;
+        const py = (isNear ? 574 : 562) + (i % 4) * 5.8 + Math.sin(tick * 0.055 + i * 1.9) * 3.8;
+        const rot = Math.sin(tick * 0.032 + i * 2.3) * 0.85 + tick * (isNear ? 0.028 : 0.018) + i;
+        ctx.globalAlpha = prevAlpha * fade * (isNear ? 0.5 : 0.32);
+        ctx.fillStyle = i % 2 === 0 ? '#ffd0dc' : '#fff0cf';
+        drawPetalShape(px, py, isNear ? 6.2 : 4.2, isNear ? 3.2 : 2.1, rot);
       }
-      ctx.fill();
-      ctx.fillStyle = '#fff0c8';
-      ctx.beginPath();
-      for (let i = 1; i < count; i += 2) {
-        const px = wrap(worldWidth * 1.2 - spectacle.progress * worldWidth * 1.5 - i * 48, worldWidth + 80) - 40;
-        const py = 562 + (i % 4) * 8 + Math.sin(tick * 0.08 + i) * 4;
-        const rot = tick * 0.05 + i;
-        ctx.moveTo(px + Math.cos(rot) * 4.8, py + Math.sin(rot) * 4.8);
-        ctx.ellipse(px, py, 4.8, 2.2, rot, 0, Math.PI * 2);
-      }
-      ctx.fill();
       ctx.globalAlpha = prevAlpha;
     }
   }
@@ -2063,14 +2421,346 @@ export class DragonRenderer {
     biome: ActiveBiome,
     waterPadBottom = 0
   ): void {
-    // Clean, seamless lower continuation below y=600 matching distinct ground/water band hues
     const activeSurface: SurfaceKind = getSurfaceKindForArchitecture(biome.architecture);
+    const surfaceBase = this.getSurfaceBandColor(biome, activeSurface);
+    const nightAlpha = biome.palette.nightAlpha;
+    const dl = biome.palette.daylight;
+
+    // Cohesive matte ink-wash palette strictly derived from active scene envelope (zero harsh neon)
+    const fgDeep = blendRgb(biome.palette.landNear, 'rgb(6,4,14)', 0.58);
+    const fgMid = blendRgb(surfaceBase, 'rgb(8,6,18)', 0.34);
+    const fgRim = blendRgb(biome.palette.landFar, biome.palette.low, nightAlpha > 0.45 ? 0.24 : 0.38);
+    const fgMistCol = blendRgb(biome.palette.landFar, biome.palette.low, nightAlpha > 0.45 ? 0.16 : 0.42);
+    const fgScroll = tick * FG_SCROLL_SPEED;
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 1. Subtle low mist separation band (y = 562..594) giving dreamy figure-ground depth below DRAGON_MAX_Y=548
+    const fgMistKey = `${fgMistCol}`;
+    if (!this.fgMistGrad || this.fgMistGradKey !== fgMistKey) {
+      const mg = ctx.createLinearGradient(0, 560, 0, 596);
+      mg.addColorStop(0, rgbaFromRgbStr(fgMistCol, 0));
+      mg.addColorStop(0.45, rgbaFromRgbStr(fgMistCol, 0.14));
+      mg.addColorStop(1, rgbaFromRgbStr(fgMistCol, 0));
+      this.fgMistGrad = mg;
+      this.fgMistGradKey = fgMistKey;
+    }
+    ctx.fillStyle = this.fgMistGrad;
+    ctx.fillRect(-16, 560, worldWidth + 32, 36);
+
+    // Soft drifting mist wisps skimming strictly along the lower horizon border
+    ctx.fillStyle = fgMistCol;
+    const wispCount = Math.min(8, Math.max(4, Math.round(worldWidth / 120)));
+    const wispSpan = worldWidth + 240;
+    for (let i = 0; i < wispCount; i++) {
+      const depth = seededRand(i, 41, seed);
+      const wx = wrap(seededRand(i, 43, seed) * wispSpan - fgScroll * (0.72 + depth * 0.18), wispSpan) - 120;
+      const wy = 574 + depth * 12 + Math.sin(tick * 0.018 + i * 2.1) * 1.8;
+      const rw = 58 + seededRand(i, 47, seed) * 72;
+      const rh = 4.5 + depth * 4;
+      ctx.globalAlpha = 0.06 + (1 - depth) * 0.05;
+      ctx.beginPath();
+      ctx.ellipse(wx, wy, rw, rh, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 2. Subtle grounding shadow along the bottom edge before close foreground silhouettes
+    if (!this.waterDepthGrad) {
+      const grad = ctx.createLinearGradient(0, 566, 0, WORLD_HEIGHT + 2);
+      grad.addColorStop(0, 'rgba(6, 4, 14, 0)');
+      grad.addColorStop(1, 'rgba(6, 4, 14, 0.36)');
+      this.waterDepthGrad = grad;
+    }
+    ctx.fillStyle = this.waterDepthGrad;
+    ctx.fillRect(-16, 566, worldWidth + 32, 36);
+
+    // 3. True FG_SCROLL_SPEED (1.18x) realm-matched foreground silhouette framing (strictly y >= 558)
+    const stageSpan = FG_STAGE_SPAN;
+    const slotW = 84;
+    const startIdx = Math.floor(fgScroll / slotW) - 2;
+    const endIdx = Math.ceil((fgScroll + worldWidth) / slotW) + 2;
+
+    const surfaceAtSlot = (idx: number): SurfaceKind => {
+      const slotStage = Math.max(0, Math.floor((idx * slotW) / stageSpan));
+      return getSurfaceKindForArchitecture(getArchitectureForStage(slotStage, seed));
+    };
+
+    // 3a. Soft rear contour band (continuous seamless scroll, adds thickness behind sharp front blades/waves)
+    ctx.fillStyle = fgMid;
+    ctx.globalAlpha = 0.56;
+    ctx.beginPath();
+    ctx.moveTo(-24, WORLD_HEIGHT + 4);
+    for (let x = -24; x <= worldWidth + 40; x += 28) {
+      const worldX = x + fgScroll * 0.92;
+      const sway = Math.sin(worldX * 0.011 + tick * 0.016) * 2.6 + Math.cos(worldX * 0.023 + seed) * 2.2;
+      const baseContourY = activeSurface === 'ocean' || activeSurface === 'river' ? 589 : 587;
+      ctx.lineTo(x, baseContourY + sway);
+    }
+    ctx.lineTo(worldWidth + 40, WORLD_HEIGHT + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 3b. Crisp front realm-specific silhouettes (locked to spatial world slots at FG_SCROLL_SPEED)
+    for (let i = startIdx; i <= endIdx; i++) {
+      const rawPx = i * slotW - fgScroll;
+      const px = rawPx + slotJitterX(i, 211, seed, 16);
+      const surf = surfaceAtSlot(i);
+      const r0 = seededRand(i, 223, seed);
+      const r1 = seededRand(i, 227, seed);
+      const r2 = seededRand(i, 229, seed);
+
+      if (surf === 'ocean') {
+        // Sculpted rolling ocean swells with gentle asymmetrical wave faces & delicate foam crests
+        const bob = Math.sin(tick * 0.032 + i * 1.3) * 2.6;
+        const wSpan = 62 + r0 * 28;
+        const crestY = 582 - r1 * 8 + bob;
+        ctx.fillStyle = fgDeep;
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.moveTo(rawPx - wSpan, WORLD_HEIGHT + 4);
+        ctx.quadraticCurveTo(rawPx - wSpan * 0.25, crestY + 12, rawPx + 6, crestY);
+        ctx.quadraticCurveTo(rawPx + wSpan * 0.42, crestY + 14, rawPx + wSpan, WORLD_HEIGHT + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Delicate rim highlight tracing the rolling swell crest
+        ctx.strokeStyle = fgRim;
+        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = nightAlpha > 0.45 ? 0.2 : 0.28;
+        ctx.beginPath();
+        ctx.moveTo(rawPx - wSpan * 0.45, crestY + 9);
+        ctx.quadraticCurveTo(rawPx - 2, crestY + 0.5, rawPx + wSpan * 0.24, crestY + 6.5);
+        ctx.stroke();
+
+        // Subtle spray break highlight on taller swells
+        if (r2 > 0.62) {
+          ctx.fillStyle = fgRim;
+          ctx.globalAlpha = nightAlpha > 0.45 ? 0.14 : 0.2;
+          ctx.beginPath();
+          ctx.ellipse(rawPx + 8, crestY - 1.5, 4.5, 1.3, -0.25, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (surf === 'river') {
+        // Calm drifting water base with organic clusters of tall swaying reeds, cattails & resting lily pads
+        const bankRise = 591 + Math.sin(i * 0.9 + seed) * 2.5;
+        ctx.fillStyle = fgDeep;
+        ctx.globalAlpha = 0.86;
+        ctx.beginPath();
+        ctx.moveTo(rawPx - slotW * 0.62, WORLD_HEIGHT + 4);
+        ctx.quadraticCurveTo(rawPx, bankRise - 2, rawPx + slotW * 0.62, WORLD_HEIGHT + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        if (r0 > 0.36) {
+          const bladeCount = 3 + Math.floor(r1 * 4);
+          ctx.strokeStyle = fgDeep;
+          ctx.fillStyle = fgDeep;
+          for (let b = 0; b < bladeCount; b++) {
+            const br = seededRand(i * 7 + b, 233, seed);
+            const bx = px + (b - (bladeCount - 1) * 0.5) * 6.5 + (br - 0.5) * 4;
+            const h = 16 + br * 20; // Peak stays >= 564, well below DRAGON_MAX_Y=548
+            const lean = (br - 0.48) * 14 + Math.sin(tick * 0.036 + i * 1.1 + b * 0.7) * 3.8;
+            const tipX = bx + lean;
+            const tipY = Math.max(560, WORLD_HEIGHT + 2 - h);
+
+            ctx.lineWidth = 1.9 + (1 - br) * 0.9;
+            ctx.globalAlpha = 0.88;
+            ctx.beginPath();
+            ctx.moveTo(bx, WORLD_HEIGHT + 3);
+            ctx.quadraticCurveTo(bx + lean * 0.32, WORLD_HEIGHT - h * 0.52, tipX, tipY);
+            ctx.stroke();
+
+            // Occasional cattail silhouette head on taller reeds
+            if (b === 1 && r2 > 0.52) {
+              ctx.lineWidth = 3.8;
+              ctx.beginPath();
+              ctx.moveTo(bx + lean * 0.64, tipY + 10);
+              ctx.lineTo(bx + lean * 0.82, tipY + 4.5);
+              ctx.stroke();
+            }
+          }
+        } else {
+          // Flat calm lily pad silhouettes gliding along the dark foreground waterline
+          const padX = px;
+          const padY = 591 + Math.sin(tick * 0.025 + i) * 0.9;
+          ctx.fillStyle = fgDeep;
+          ctx.globalAlpha = 0.82;
+          ctx.beginPath();
+          ctx.ellipse(padX, padY, 10 + r1 * 6, 2.2, 0, 0.22, Math.PI * 2 - 0.22);
+          ctx.lineTo(padX, padY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = fgRim;
+          ctx.lineWidth = 0.9;
+          ctx.globalAlpha = 0.2;
+          ctx.beginPath();
+          ctx.moveTo(padX - 11, padY + 1.5);
+          ctx.lineTo(padX + 12, padY + 1.5);
+          ctx.stroke();
+        }
+      } else if (surf === 'meadow') {
+        // Layered rolling grass bank + graceful curved bowing grass blades & occasional seed plumes
+        const moundH = 12 + r0 * 8;
+        ctx.fillStyle = fgDeep;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(rawPx - slotW * 0.66, WORLD_HEIGHT + 4);
+        ctx.quadraticCurveTo(rawPx + (r1 - 0.5) * 20, WORLD_HEIGHT - moundH, rawPx + slotW * 0.66, WORLD_HEIGHT + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        const tuftCount = r2 > 0.22 ? 4 + Math.floor(r1 * 4) : 2;
+        ctx.fillStyle = fgDeep;
+        for (let b = 0; b < tuftCount; b++) {
+          const br = seededRand(i * 11 + b, 239, seed);
+          const bx = px + (b - (tuftCount - 1) * 0.5) * 7.5 + (br - 0.5) * 3.5;
+          const h = 14 + br * 22; // Max tip >= 564
+          const wave = Math.sin(tick * 0.034 + (bx + fgScroll) * 0.015) * 4.2;
+          const tipX = bx + (br - 0.45) * 14 + wave;
+          const tipY = Math.max(560, WORLD_HEIGHT + 2 - h);
+
+          // Crisp tapered grass blade silhouette
+          ctx.globalAlpha = 0.88;
+          ctx.beginPath();
+          ctx.moveTo(bx - 2.3, WORLD_HEIGHT + 3);
+          ctx.quadraticCurveTo(bx + (tipX - bx) * 0.35 - 0.9, WORLD_HEIGHT - h * 0.5, tipX, tipY);
+          ctx.quadraticCurveTo(bx + (tipX - bx) * 0.35 + 1.1, WORLD_HEIGHT - h * 0.5, bx + 2.3, WORLD_HEIGHT + 3);
+          ctx.closePath();
+          ctx.fill();
+
+          // Rare delicate backlit seed-plume dot on tall meadow stalks
+          if (b === 0 && r0 > 0.66 && br > 0.45) {
+            ctx.fillStyle = fgRim;
+            ctx.globalAlpha = 0.22;
+            ctx.beginPath();
+            ctx.ellipse(tipX, tipY, 2.2, 3.6, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = fgDeep;
+          }
+        }
+      } else if (surf === 'desert') {
+        // Wind-carved sweeping asymmetric foreground dune ridges with matte shadowed crest line
+        const duneH = 14 + r0 * 14;
+        const wSpan = 74 + r1 * 24;
+        const crestX = rawPx + (r2 - 0.5) * 28;
+        const crestY = WORLD_HEIGHT - duneH;
+        ctx.fillStyle = fgDeep;
+        ctx.globalAlpha = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(rawPx - wSpan, WORLD_HEIGHT + 4);
+        ctx.quadraticCurveTo(crestX - wSpan * 0.28, crestY + duneH * 0.38, crestX, crestY);
+        ctx.quadraticCurveTo(crestX + wSpan * 0.36, crestY + duneH * 0.55, rawPx + wSpan, WORLD_HEIGHT + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle windward sand-ridge highlight
+        ctx.strokeStyle = fgRim;
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = nightAlpha > 0.45 ? 0.14 : 0.22;
+        ctx.beginPath();
+        ctx.moveTo(rawPx - wSpan * 0.55, crestY + duneH * 0.66);
+        ctx.quadraticCurveTo(crestX - wSpan * 0.22, crestY + duneH * 0.26, crestX, crestY + 0.5);
+        ctx.stroke();
+
+        // Sparse dry desert scrub blades
+        if (r2 > 0.68) {
+          ctx.strokeStyle = fgDeep;
+          ctx.lineWidth = 1.4;
+          ctx.globalAlpha = 0.85;
+          const sx = crestX - 6;
+          const sy = crestY + 6;
+          for (let s = -1; s <= 1; s++) {
+            const lean = s * 6 + Math.sin(tick * 0.03 + i + s) * 1.6;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy + 2);
+            ctx.quadraticCurveTo(sx + lean * 0.5, sy - 6, sx + lean, sy - 11 - (s === 0 ? 3 : 0));
+            ctx.stroke();
+          }
+        }
+      } else if (surf === 'ice') {
+        // Faceted angular drifting glacier ice floes & low crystalline edge shards
+        const bob = Math.sin(tick * 0.02 + i * 1.7) * 1.3;
+        const floeW = 36 + r0 * 24;
+        const peakH = 12 + r1 * 18; // Peak stays >= 570
+        const baseY = WORLD_HEIGHT + 4;
+        const topY = WORLD_HEIGHT - peakH + bob;
+        const apexX = px + (r2 - 0.5) * 14;
+
+        // Shadowed full shard
+        ctx.fillStyle = fgDeep;
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.moveTo(px - floeW, baseY);
+        ctx.lineTo(px - floeW * 0.58, topY + peakH * 0.42);
+        ctx.lineTo(apexX, topY);
+        ctx.lineTo(px + floeW * 0.54, topY + peakH * 0.36);
+        ctx.lineTo(px + floeW, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lighter left crystalline bevel facet
+        ctx.fillStyle = blendRgb(fgMid, fgRim, 0.32);
+        ctx.globalAlpha = 0.42;
+        ctx.beginPath();
+        ctx.moveTo(px - floeW, baseY);
+        ctx.lineTo(px - floeW * 0.58, topY + peakH * 0.42);
+        ctx.lineTo(apexX, topY);
+        ctx.lineTo(apexX - 4, baseY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp subtle icy rim line
+        ctx.strokeStyle = fgRim;
+        ctx.lineWidth = 1.1;
+        ctx.globalAlpha = 0.32;
+        ctx.beginPath();
+        ctx.moveTo(px - floeW * 0.58, topY + peakH * 0.42);
+        ctx.lineTo(apexX, topY);
+        ctx.lineTo(px + floeW * 0.54, topY + peakH * 0.36);
+        ctx.stroke();
+      } else {
+        // Lava: stepped dark obsidian basalt crags with restrained deep seam ember glow
+        const cragW = 46 + r0 * 24;
+        const cragH = 14 + r1 * 16; // Peak stays >= 570
+        const flatTop = WORLD_HEIGHT - cragH;
+        ctx.fillStyle = fgDeep;
+        ctx.globalAlpha = 0.94;
+        ctx.beginPath();
+        ctx.moveTo(rawPx - cragW, WORLD_HEIGHT + 4);
+        ctx.lineTo(rawPx - cragW * 0.56, flatTop + 7);
+        ctx.lineTo(rawPx - cragW * 0.24, flatTop);
+        ctx.lineTo(rawPx + cragW * 0.18, flatTop + 2);
+        ctx.lineTo(rawPx + cragW * 0.52, flatTop + 9);
+        ctx.lineTo(rawPx + cragW, WORLD_HEIGHT + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle warm hairline fissure tucked deep near the bottom seam
+        if (r2 > 0.46) {
+          const pulse = 0.12 + Math.sin(tick * 0.045 + i * 2.1) * 0.05;
+          ctx.strokeStyle = '#ff8b42';
+          ctx.lineWidth = 1.25;
+          ctx.globalAlpha = pulse;
+          ctx.beginPath();
+          ctx.moveTo(rawPx - 14, WORLD_HEIGHT - 4);
+          ctx.lineTo(rawPx + 2, WORLD_HEIGHT - 7);
+          ctx.lineTo(rawPx + 18, WORLD_HEIGHT - 3);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // 4. Seamless deep lower continuation below y=600 (tall phones / notched viewports)
     if (waterPadBottom > 0) {
-      const surfaceBase = this.getSurfaceBandColor(biome, activeSurface);
-      const extKey = `${surfaceBase}|${Math.round(waterPadBottom)}`;
+      const extKey = `${surfaceBase}|${fgDeep}|${Math.round(waterPadBottom)}`;
       if (!this.extGrad || this.extGradKey !== extKey) {
-        const topWater = blendRgb(surfaceBase, 'rgb(8,5,18)', 0.24);
-        const deepWater = blendRgb(surfaceBase, 'rgb(6,4,14)', 0.72);
+        const topWater = blendRgb(surfaceBase, 'rgb(8,5,18)', 0.28);
+        const deepWater = blendRgb(fgDeep, 'rgb(4,3,10)', 0.84);
         const eg = ctx.createLinearGradient(0, WORLD_HEIGHT - 2, 0, WORLD_HEIGHT + waterPadBottom + 16);
         eg.addColorStop(0, topWater);
         eg.addColorStop(1, deepWater);
@@ -2080,76 +2770,115 @@ export class DragonRenderer {
       ctx.fillStyle = this.extGrad;
       ctx.fillRect(-16, WORLD_HEIGHT - 2, worldWidth + 32, waterPadBottom + 20);
 
-      // Subtle live realm-matched surface drift strictly inside the active sky hue ramp
-      const span = worldWidth + 160;
-      const bandCount = Math.min(20, Math.max(8, Math.round(worldWidth / 70)));
+      // Subtle layered undulating contour bands inside the deep margin (curved, never flat boxes)
+      const span = worldWidth + 220;
       const topY = WORLD_HEIGHT + 4;
-      const bandH = Math.max(8, waterPadBottom - 4);
-      const dl = biome.palette.daylight;
-      const driftAccent = blendRgb(biome.palette.landFar, biome.palette.low, 0.24 + dl * 0.16);
-      const ridgeAccent = blendRgb(biome.palette.landNear, biome.palette.landFar, 0.46 + dl * 0.16);
+      const bandH = Math.max(10, waterPadBottom - 4);
+      const driftAccent = blendRgb(biome.palette.landFar, biome.palette.low, 0.2 + dl * 0.14);
+      const ridgeAccent = blendRgb(biome.palette.landNear, biome.palette.landFar, 0.42 + dl * 0.14);
 
-      if (activeSurface === 'ocean' || activeSurface === 'river' || activeSurface === 'ice') {
-        ctx.fillStyle = driftAccent;
-        for (let i = 0; i < bandCount; i++) {
-          const depth = seededRand(i, 71, seed);
-          const speed = (activeSurface === 'ice' ? 0.55 : 0.75) + depth * 1.1;
-          const x = wrap(seededRand(i, 73, seed) * span - tick * speed, span) - 80;
-          const y = topY + depth * (bandH - 3);
-          const w = 18 + seededRand(i, 79, seed) * 34;
-          const shimmer = 0.09 + (1 - depth) * 0.14 + Math.sin(tick * 0.04 + i * 1.7) * 0.03;
-          ctx.globalAlpha = Math.max(0.04, shimmer);
-          ctx.fillRect(x, y, w, activeSurface === 'ice' ? 1.4 : 1.7);
+      const bandLayers = Math.min(4, Math.max(2, Math.round(waterPadBottom / 38)));
+      for (let l = 0; l < bandLayers; l++) {
+        const t = (l + 1) / (bandLayers + 1);
+        const ly = topY + t * bandH;
+        const speed = fgScroll * (1.06 + l * 0.14);
+        ctx.fillStyle = l % 2 === 0 ? fgDeep : blendRgb(fgDeep, surfaceBase, 0.16);
+        ctx.globalAlpha = 0.28 + t * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(-24, WORLD_HEIGHT + waterPadBottom + 20);
+        for (let x = -24; x <= worldWidth + 40; x += 36) {
+          const wave = Math.sin((x + speed) * (0.011 + l * 0.002) + l * 1.9 + seed) * (3.5 + l * 1.4);
+          ctx.lineTo(x, ly + wave);
         }
-      } else if (activeSurface === 'meadow') {
-        ctx.fillStyle = ridgeAccent;
-        for (let i = 0; i < bandCount; i++) {
-          const depth = seededRand(i, 83, seed);
-          const x = wrap(seededRand(i, 89, seed) * span - tick * (0.9 + depth * 1.2), span) - 80;
-          const y = topY + depth * (bandH - 4);
-          const w = 10 + seededRand(i, 97, seed) * 18;
-          ctx.globalAlpha = 0.14 + (1 - depth) * 0.14;
+        ctx.lineTo(worldWidth + 40, WORLD_HEIGHT + waterPadBottom + 20);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const glintCount = Math.min(18, Math.max(7, Math.round(worldWidth / 76)));
+      for (let i = 0; i < glintCount; i++) {
+        const depth = seededRand(i, 71, seed);
+        const speed = FG_SCROLL_SPEED * (0.72 + depth * 0.65);
+        const x = wrap(seededRand(i, 73, seed) * span - tick * speed, span) - 110;
+        const y = topY + depth * (bandH - 5);
+        const w = 22 + seededRand(i, 79, seed) * 40;
+
+        if (activeSurface === 'ocean' || activeSurface === 'river' || activeSurface === 'ice') {
+          ctx.strokeStyle = driftAccent;
+          ctx.lineWidth = activeSurface === 'ice' ? 1.1 : 1.35;
+          ctx.globalAlpha = Math.max(0.04, 0.08 + (1 - depth) * 0.11 + Math.sin(tick * 0.036 + i * 1.7) * 0.025);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x + w * 0.5, y - (activeSurface === 'ice' ? 0.4 : 2.2), x + w, y);
+          ctx.stroke();
+        } else if (activeSurface === 'meadow') {
+          ctx.strokeStyle = ridgeAccent;
+          ctx.lineWidth = 1.3;
+          ctx.globalAlpha = 0.12 + (1 - depth) * 0.1;
           ctx.beginPath();
           ctx.moveTo(x, y + 3);
-          ctx.quadraticCurveTo(x + w * 0.5, y - 2.5, x + w, y + 3);
-          ctx.fill();
-        }
-      } else if (activeSurface === 'desert') {
-        ctx.fillStyle = driftAccent;
-        for (let i = 0; i < bandCount; i++) {
-          const depth = seededRand(i, 101, seed);
-          const x = wrap(seededRand(i, 103, seed) * span - tick * (0.7 + depth * 1.0), span) - 80;
-          const y = topY + depth * (bandH - 3);
-          const w = 22 + seededRand(i, 107, seed) * 38;
-          ctx.globalAlpha = 0.1 + (1 - depth) * 0.12;
-          ctx.fillRect(x, y, w, 1.8);
-        }
-      } else if (activeSurface === 'lava') {
-        for (let i = 0; i < bandCount; i++) {
-          const depth = seededRand(i, 109, seed);
-          const x = wrap(seededRand(i, 113, seed) * span - tick * (0.65 + depth * 0.9), span) - 80;
-          const y = topY + depth * (bandH - 3);
-          const w = 16 + seededRand(i, 127, seed) * 30;
-          const pulse = 0.12 + Math.sin(tick * 0.06 + i * 2.1) * 0.06;
-          ctx.globalAlpha = Math.max(0.05, pulse);
-          // Keep solid seams unified in the scene hue while allowing tiny soft ember highlights
-          ctx.fillStyle = i % 4 === 0 ? '#ff9d4a' : ridgeAccent;
-          ctx.fillRect(x, y, w, i % 4 === 0 ? 1.4 : 1.8);
+          ctx.quadraticCurveTo(x + w * 0.4, y - 3.5, x + w * 0.6, y - 6);
+          ctx.stroke();
+        } else if (activeSurface === 'desert') {
+          ctx.strokeStyle = driftAccent;
+          ctx.lineWidth = 1.25;
+          ctx.globalAlpha = 0.08 + (1 - depth) * 0.1;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x + w * 0.55, y - 2.6, x + w, y + 0.8);
+          ctx.stroke();
+        } else if (activeSurface === 'lava') {
+          const pulse = 0.1 + Math.sin(tick * 0.05 + i * 2.1) * 0.05;
+          ctx.strokeStyle = i % 5 === 0 ? '#ff8e47' : ridgeAccent;
+          ctx.lineWidth = i % 5 === 0 ? 1.25 : 1.4;
+          ctx.globalAlpha = Math.max(0.04, pulse);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + w * 0.5, y + (i % 2 === 0 ? -1.8 : 1.8));
+          ctx.lineTo(x + w, y);
+          ctx.stroke();
         }
       }
       ctx.globalAlpha = 1;
     }
 
-    // Subtle grounding shadow along the bottom edge so the unique horizon silhouettes stay crisp
-    if (!this.waterDepthGrad) {
-      const grad = ctx.createLinearGradient(0, 574, 0, WORLD_HEIGHT);
-      grad.addColorStop(0, 'rgba(8, 5, 18, 0)');
-      grad.addColorStop(1, 'rgba(8, 5, 18, 0.34)');
-      this.waterDepthGrad = grad;
+    // 5. Sparse, ultra-subtle close-pass atmospheric motes hugging the bottom rim (y = 564..597)
+    const allowPetals = realmSupportsPetals(biome.architecture);
+    const allowSnow = realmSupportsSnow(biome.architecture);
+    const moteCount = Math.min(9, Math.max(4, Math.round(worldWidth / 96)));
+    const moteSpan = worldWidth + 96;
+    for (let i = 0; i < moteCount; i++) {
+      const mr = seededRand(i, 251, seed);
+      const mx = wrap(seededRand(i, 257, seed) * moteSpan - fgScroll * (1.16 + mr * 0.24), moteSpan) - 48;
+      const my = 566 + mr * 29 + Math.sin(tick * 0.042 + i * 2.2) * 3.2;
+      if (allowPetals && i % 2 === 0) {
+        ctx.fillStyle = i % 4 === 0 ? '#ffd6e0' : '#fff0cf';
+        ctx.globalAlpha = 0.24;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, 3.1, 1.5, tick * 0.03 + i, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (allowSnow) {
+        ctx.fillStyle = '#e8f1ff';
+        ctx.globalAlpha = 0.22;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.3 + mr * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (activeSurface === 'lava') {
+        ctx.fillStyle = '#ff9852';
+        ctx.globalAlpha = 0.22 + Math.sin(tick * 0.08 + i) * 0.06;
+        ctx.beginPath();
+        ctx.arc(mx, my - (tick * 0.35 + i * 11) % 24, 1.25, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (activeSurface === 'ocean' || activeSurface === 'river' || activeSurface === 'desert') {
+        ctx.fillStyle = fgRim;
+        ctx.globalAlpha = nightAlpha > 0.45 ? 0.11 : 0.16;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, activeSurface === 'desert' ? 2.6 : 1.6, 1.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    ctx.fillStyle = this.waterDepthGrad;
-    ctx.fillRect(0, 574, worldWidth, 28);
-    ctx.globalAlpha = 1;
+
+    ctx.restore();
   }
 
   private getSurfaceBandColor(biome: ActiveBiome, kind: SurfaceKind): string {
@@ -2282,18 +3011,20 @@ export class DragonRenderer {
     this.traceWorldLockedMountainPath(ctx, worldWidth, far, seed, worldWidth <= 440 ? 8 : 6);
     ctx.fill();
 
-    // Soft mist fade gently separating far mountains from midground ridges
+    // Soft mist fade gently separating far mountains from midground ridges (zero-alpha stops match active hue)
     if (!this.mistGrad || this.mistGradKey !== biome.mistTint) {
+      const [mr, mg, mb] = parseRgb(biome.mistTint);
+      const mistZero = `rgba(${mr}, ${mg}, ${mb}, 0)`;
       const grad = ctx.createLinearGradient(0, 456, 0, 584);
-      grad.addColorStop(0, 'rgba(255, 228, 214, 0)');
+      grad.addColorStop(0, mistZero);
       grad.addColorStop(0.66, biome.mistTint);
-      grad.addColorStop(1, 'rgba(255, 228, 214, 0)');
+      grad.addColorStop(1, mistZero);
       this.mistGrad = grad;
       this.mistGradKey = biome.mistTint;
     }
     ctx.fillStyle = this.mistGrad;
     ctx.globalAlpha = 0.68;
-    ctx.fillRect(0, 456, worldWidth, 128);
+    ctx.fillRect(-16, 456, worldWidth + 32, 128);
     ctx.globalAlpha = 1;
   }
 
@@ -4297,7 +5028,7 @@ export class DragonRenderer {
     }
     surfGrad.addColorStop(1, surfaceColorAtX(gradW));
     ctx.fillStyle = surfGrad;
-    ctx.fillRect(0, 568, gradW, 34);
+    ctx.fillRect(-16, 568, gradW + 32, 34);
 
     // Subtle vertical depth shading across the lower 34px foreground surface band (cached)
     if (!this.waterBandShadeGrad) {
@@ -4307,7 +5038,7 @@ export class DragonRenderer {
       this.waterBandShadeGrad = shade;
     }
     ctx.fillStyle = this.waterBandShadeGrad;
-    ctx.fillRect(0, 568, worldWidth, 34);
+    ctx.fillRect(-16, 568, worldWidth + 32, 34);
 
     // Spatially feathered glassy sky-mirror water strictly inside visible Salt Flats stages
     const mirrorKey = `${biome.palette.low}|${biome.palette.mid}|${biome.palette.water}`;
@@ -4468,31 +5199,36 @@ export class DragonRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Minimalist surface detail: gentle horizontal ripples strictly matching the active scene hue
+    // Minimalist surface detail: organically spaced curved ripples locked to NEAR_SCROLL_SPEED
     ctx.lineWidth = 1.15;
-    for (let r = 0; r < 10; r++) {
-      const rx = wrap(r * (worldWidth / 9) - tick * 0.48, worldWidth + 60) - 30;
+    ctx.lineCap = 'round';
+    const rippleSpan = worldWidth + 90;
+    for (let r = 0; r < 12; r++) {
+      const rr = seededRand(r, 173, seed);
+      const rx = wrap(seededRand(r, 179, seed) * rippleSpan - near * (0.94 + rr * 0.12), rippleSpan) - 45;
       const glintStage = Math.max(0, Math.floor((near + rx) / stageScrollSpan));
       const glintSurf = getSurfaceKindForArchitecture(getArchitectureForStage(glintStage, seed));
       if (glintSurf === 'meadow' || glintSurf === 'desert') continue;
-      const ry = 576 + (r % 3) * 6.5;
-      const rw = 24 + (r % 3) * 11;
+      const ry = 573 + rr * 17;
+      const rw = 20 + seededRand(r, 181, seed) * 26;
+      const arcLift = glintSurf === 'ice' ? 0.4 : 1.6 + Math.sin(tick * 0.032 + r * 1.4) * 0.6;
       if (glintSurf === 'lava') {
-        ctx.strokeStyle = 'rgba(255, 118, 56, 0.18)';
+        ctx.strokeStyle = 'rgba(255, 128, 64, 0.16)';
         ctx.beginPath();
         ctx.moveTo(rx, ry);
-        ctx.lineTo(rx + rw * 0.72, ry);
+        ctx.quadraticCurveTo(rx + rw * 0.4, ry - 0.8, rx + rw * 0.72, ry + 0.5);
         ctx.stroke();
       } else {
         ctx.strokeStyle = rimColor;
-        ctx.globalAlpha = glintSurf === 'ice' ? 0.22 : nightAlpha > 0.45 ? 0.2 : 0.25;
+        ctx.globalAlpha = glintSurf === 'ice' ? 0.24 : nightAlpha > 0.45 ? 0.18 : 0.24;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
-        ctx.lineTo(rx + (glintSurf === 'ice' ? rw * 0.65 : rw), ry);
+        ctx.quadraticCurveTo(rx + rw * 0.5, ry - arcLift, rx + (glintSurf === 'ice' ? rw * 0.68 : rw), ry);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
     }
+    ctx.lineCap = 'butt';
 
     // 2. Near-layer landscapes, landmarks & vessels drawn ON TOP of the grounded surface band
     ctx.fillStyle = landNear;
@@ -5981,6 +6717,140 @@ export class DragonRenderer {
     ctx.restore();
   }
 
+  private drawCloudRingHalf(
+    ctx: CanvasRenderingContext2D,
+    ring: CloudRing,
+    tick: number,
+    half: 'back' | 'front'
+  ): void {
+    ctx.save();
+    ctx.translate(ring.x, ring.y);
+    const pulse = 1 + Math.sin(tick * 0.08 + ring.phase) * 0.03;
+    ctx.scale(pulse, pulse);
+
+    const start = half === 'back' ? Math.PI * 0.5 : -Math.PI * 0.5;
+    const end = half === 'back' ? Math.PI * 1.5 : Math.PI * 0.5;
+    const glowCol = ring.isGolden ? '#ffd86b' : '#7ef2d9';
+    const rimOuter = ring.isGolden ? '#d98a1e' : '#1b7a6c';
+    const rimMid = ring.isGolden ? '#ffe07d' : '#6ef2d6';
+    const rimCore = ring.isGolden ? '#fff8d4' : '#e6fff9';
+
+    // Subtle soft atmospheric aura behind the ring
+    if (half === 'back' && !ring.passed) {
+      this.drawGlow(ctx, 0, 0, ring.ry * 0.92, glowCol, ring.isGolden ? 0.28 : 0.2);
+    }
+
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, ring.rx, ring.ry, 0, start, end);
+    ctx.strokeStyle = rimOuter;
+    ctx.lineWidth = ring.isGolden ? 6.8 : 5.6;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, ring.rx, ring.ry, 0, start, end);
+    ctx.strokeStyle = rimMid;
+    ctx.lineWidth = ring.isGolden ? 4.2 : 3.4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, ring.rx, ring.ry, 0, start, end);
+    ctx.strokeStyle = rimCore;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Small carved lantern jewel at top & bottom crest on the front pass
+    if (half === 'front') {
+      for (const sgn of [-1, 1]) {
+        const jy = sgn * ring.ry;
+        ctx.fillStyle = ring.isGolden ? '#fff4be' : '#d2fff5';
+        ctx.beginPath();
+        ctx.arc(0, jy, ring.isGolden ? 3.2 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawSkyComet(
+    ctx: CanvasRenderingContext2D,
+    comet: SkyComet,
+    tick: number
+  ): void {
+    ctx.save();
+    const angle = Math.atan2(comet.vy, comet.vx);
+    ctx.translate(comet.x, comet.y);
+    ctx.rotate(angle);
+
+    // Tapered luminous tail stretching opposite travel direction
+    const tailLen = 68 + Math.sin(tick * 0.16) * 8;
+    const grad = ctx.createLinearGradient(0, 0, -tailLen, 0);
+    grad.addColorStop(0, 'rgba(255, 248, 210, 0.92)');
+    grad.addColorStop(0.4, 'rgba(255, 214, 128, 0.45)');
+    grad.addColorStop(1, 'rgba(255, 214, 128, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(4, -5.5);
+    ctx.lineTo(-tailLen, 0);
+    ctx.lineTo(4, 5.5);
+    ctx.closePath();
+    ctx.fill();
+
+    this.drawGlow(ctx, 0, 0, 26, '#ffe59c', 0.72);
+    ctx.fillStyle = '#fffdf0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle 4-point star glint
+    ctx.strokeStyle = '#fff9d6';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(12, 0);
+    ctx.moveTo(0, -12);
+    ctx.lineTo(0, 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawWildOrb(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    phase: number
+  ): void {
+    const pulse = 1 + Math.sin(phase * 0.09) * 0.08;
+    const hue = (phase * 3.2) % 360;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(pulse, pulse);
+
+    this.drawGlow(ctx, 0, 0, 24, `hsl(${hue}, 90%, 74%)`, 0.65);
+
+    const grad = ctx.createRadialGradient(-3, -3, 1, 0, 0, 11);
+    grad.addColorStop(0, '#fffdf5');
+    grad.addColorStop(0.5, `hsl(${hue}, 92%, 72%)`);
+    grad.addColorStop(1, `hsl(${(hue + 110) % 360}, 86%, 56%)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 250, 232, 0.92)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Orbiting mini prismatic sparkle
+    const ox = Math.cos(phase * 0.14) * 14.5;
+    const oy = Math.sin(phase * 0.14) * 14.5;
+    ctx.fillStyle = '#fffdf2';
+    ctx.beginPath();
+    ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private drawCloudOrb(ctx: CanvasRenderingContext2D, x: number, y: number, phase: number): void {
     const pulse = 1 + Math.sin(phase * 0.08) * 0.06;
     ctx.save();
@@ -6806,13 +7676,8 @@ export class DragonRenderer {
 
         // Luminous jade leaf buds on antler tips
         ctx.fillStyle = style.hornTip;
-        const buds: [number, number][] = [
-          [21, -26],
-          [13, -31],
-          [6, -34],
-          [-10, -28],
-        ];
-        for (const [bx, by] of buds) {
+        for (let b = 0; b < ONI_STAG_BUDS.length; b++) {
+          const [bx, by] = ONI_STAG_BUDS[b];
           ctx.beginPath();
           ctx.arc(bx, by, isMini ? 2.8 : 2.9, 0, Math.PI * 2);
           ctx.fill();
@@ -6897,10 +7762,8 @@ export class DragonRenderer {
       }
       case 'fox': {
         // Tall petal-tipped spirit ears paired with sleek curved accent horn
-        for (const [ex, tipX, tipY] of [
-          [4, 18, -28],
-          [-2, 7, -33],
-        ] as [number, number, number][]) {
+        for (let e = 0; e < ONI_FOX_EARS.length; e++) {
+          const [ex, tipX, tipY] = ONI_FOX_EARS[e];
           ctx.fillStyle = style.core;
           ctx.beginPath();
           ctx.moveTo(ex + 4.5, -8);
@@ -7345,6 +8208,27 @@ export class DragonRenderer {
   }
 
   private drawOniMask(ctx: CanvasRenderingContext2D, cloud: StormCloud, tick: number): void {
+    if (cloud.kind === 'crow') {
+      this.drawCinderCrow(ctx, cloud, tick);
+      return;
+    }
+    if (cloud.kind === 'moth') {
+      this.drawSpiritMoth(ctx, cloud, tick);
+      return;
+    }
+    if (cloud.kind === 'carp') {
+      this.drawTempestCarp(ctx, cloud, tick);
+      return;
+    }
+    if (cloud.kind === 'crane') {
+      this.drawMirrorCrane(ctx, cloud, tick);
+      return;
+    }
+    if (cloud.kind === 'kirin') {
+      this.drawEclipseKirin(ctx, cloud, tick);
+      return;
+    }
+
     const isEnraged = cloud.kind === 'thunder';
     const isSwift = cloud.kind === 'gale';
     const style = resolveOniStyle(cloud);
@@ -7377,6 +8261,1012 @@ export class DragonRenderer {
     } else {
       this.drawScoutOni(ctx, cloud, style, tick);
     }
+
+    ctx.restore();
+  }
+
+  /**
+   * Renders a tightly cropped high-clarity head/face portrait using the exact
+   * in-game canvas artwork for each of the 8 Classic enemies.
+   */
+  public renderEnemyPortrait(
+    ctx: CanvasRenderingContext2D,
+    id:
+      | 'scout'
+      | 'enraged'
+      | 'swift'
+      | 'crow'
+      | 'moth'
+      | 'carp'
+      | 'crane'
+      | 'kirin',
+    width: number,
+    height: number
+  ): void {
+    ctx.save();
+    ctx.clearRect(0, 0, width, height);
+
+    const baseScale = Math.min(width, height) / 48;
+    const cx = width * 0.5;
+    const cy = height * 0.5;
+
+    const makeCloud = (overrides: Partial<StormCloud> = {}): StormCloud => ({
+      id: 0,
+      x: 0,
+      y: 0,
+      baseY: 0,
+      kind: 'mist',
+      phase: 0,
+      speedMul: 1,
+      scale: 1,
+      warned: false,
+      ...overrides,
+    });
+
+    const applyView = (focusX: number, focusY: number, zoom: number, offsetX = 0, offsetY = 0) => {
+      const s = baseScale * zoom;
+      ctx.translate(cx, cy);
+      ctx.scale(s, s);
+      ctx.translate(-focusX - offsetX, -focusY - offsetY);
+    };
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    switch (id) {
+      case 'scout':
+        applyView(-16, -2, 1.04);
+        this.drawScoutOni(ctx, makeCloud({ kind: 'mist', style: 'indigo' }), ONI_STYLES.indigo, 0);
+        break;
+      case 'enraged':
+        applyView(-17, -2, 1.02);
+        this.drawEnragedOni(ctx, makeCloud({ kind: 'thunder', style: 'crimson' }), ONI_STYLES.crimson, 6);
+        break;
+      case 'swift':
+        applyView(-19, -2, 1.04);
+        this.drawSwiftOni(ctx, makeCloud({ kind: 'gale', style: 'teal' }), ONI_STYLES.teal, 0);
+        break;
+      case 'crow':
+        applyView(-14, -1, 1.16, 210, 0);
+        this.drawCinderCrow(ctx, makeCloud({ kind: 'crow', x: 210, spawnX: 420, dir: 1 }), 0);
+        break;
+      case 'moth':
+        applyView(-6, 0, 0.84);
+        this.drawSpiritMoth(ctx, makeCloud({ kind: 'moth' }), 6);
+        break;
+      case 'carp':
+        applyView(-13, -1, 1.18, 230, 0);
+        this.drawTempestCarp(ctx, makeCloud({ kind: 'carp', x: 230, spawnX: 460, dir: -1 }), 0);
+        break;
+      case 'crane':
+        applyView(-22, -3, 1.04);
+        this.drawMirrorCrane(ctx, makeCloud({ kind: 'crane', hoverTicks: 0, darted: false }), 0);
+        break;
+      case 'kirin':
+        applyView(-18, -14, 1.02);
+        this.drawEclipseKirin(ctx, makeCloud({ kind: 'kirin', age: 0, phase: 0 }), 0);
+        break;
+    }
+
+    ctx.restore();
+  }
+
+  private drawCinderCrow(ctx: CanvasRenderingContext2D, cloud: StormCloud, tick: number): void {
+    const dir = cloud.dir ?? 1;
+    const spawnX = cloud.spawnX ?? CANONICAL_PLAY_WIDTH + 72;
+    const span = Math.max(420, spawnX * 0.92);
+    const u = Math.max(0, Math.min(1, (spawnX - cloud.x) / span));
+    // Smooth swoop tilt & wing-tuck telegraph near the steep part of the arc
+    const slope = dir * Math.cos(u * Math.PI) * 0.48;
+    const tuck = Math.sin(u * Math.PI);
+    const flap = Math.sin(tick * 0.24 + cloud.phase) * (1 - tuck * 0.55);
+
+    ctx.save();
+    ctx.translate(cloud.x, cloud.y);
+    ctx.scale(cloud.scale, cloud.scale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Trailing cinder embers drifting behind the crow
+    for (let i = 0; i < 4; i++) {
+      const drift = ((tick * 1.9 + i * 19 + cloud.phase * 11) % 44) + 12;
+      const ey = Math.sin(tick * 0.17 + i * 2.1 + cloud.phase) * 7 + (i - 1.5) * 3.5;
+      const alpha = Math.max(0, 1 - drift / 56) * 0.78;
+      ctx.fillStyle = i % 2 === 0 ? `rgba(255, 110, 62, ${alpha})` : `rgba(255, 206, 102, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(drift, ey, 2.4 - (drift / 56) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.rotate(slope);
+    this.drawGlow(ctx, -4, 0, 38, '#ff6842', 0.34 + tuck * 0.16);
+
+    // Back wing (darker obsidian with vermilion tips)
+    ctx.save();
+    ctx.translate(2, -3);
+    ctx.rotate(-0.4 + flap * 0.55 - tuck * 0.28);
+    ctx.fillStyle = '#1b141c';
+    ctx.strokeStyle = '#ff6b45';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(10, -24, 30, -17);
+    ctx.quadraticCurveTo(22, -8, 12, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Forked phoenix-ember tail feathers (cached gradient)
+    const tailWave = Math.sin(tick * 0.2 + cloud.phase) * 2.6;
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'crow_tail', 12, 0, 40, 2, [
+      [0, '#18111a'],
+      [0.6, '#5c191f'],
+      [1, '#ff7340'],
+    ]);
+    ctx.strokeStyle = '#120c14';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(10, -2);
+    ctx.quadraticCurveTo(26, -10 + tailWave, 40, -6 + tailWave);
+    ctx.lineTo(29, 0 + tailWave * 0.4);
+    ctx.lineTo(38, 9 + tailWave);
+    ctx.quadraticCurveTo(23, 8 + tailWave * 0.5, 10, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Central glowing rachis feather vein on tail
+    ctx.strokeStyle = 'rgba(255, 186, 92, 0.55)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(13, -0.5);
+    ctx.quadraticCurveTo(24, -5 + tailWave * 0.7, 36, -5 + tailWave);
+    ctx.stroke();
+
+    // Streamlined obsidian body (cached gradient)
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'crow_body', -22, -10, 16, 12, [
+      [0, '#322236'],
+      [0.52, '#19121d'],
+      [1, '#451620'],
+    ]);
+    ctx.strokeStyle = '#0d0910';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 18.5, 10.5, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted obsidian crown crest feather tufts
+    ctx.fillStyle = '#1e1522';
+    ctx.beginPath();
+    ctx.moveTo(-14, -7.2);
+    ctx.lineTo(-9, -14.5);
+    ctx.lineTo(-6, -8.5);
+    ctx.lineTo(-1, -13.2);
+    ctx.lineTo(2, -7.6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vermilion breast ember marking & tucked gilded claw silhouette
+    ctx.fillStyle = '#e84d3a';
+    ctx.beginPath();
+    ctx.ellipse(-6, 5.5, 9.2, 3.8, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f3b24a';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(4, 10);
+    ctx.lineTo(10, 12.2);
+    ctx.lineTo(13.5, 10.8);
+    ctx.stroke();
+
+    // Layered shoulder covert plumage arc
+    ctx.strokeStyle = 'rgba(255, 134, 72, 0.48)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(-2, -1, 8.2, -0.8, 0.9);
+    ctx.stroke();
+
+    // Front swept wing with individual fanned crimson primary tips (cached gradient)
+    ctx.save();
+    ctx.translate(1, -1);
+    ctx.rotate(0.18 - flap * 0.72 + tuck * 0.5);
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'crow_wing', -2, -26, 26, 4, [
+      [0, '#ff7b45'],
+      [0.32, '#992426'],
+      [0.65, '#1c1320'],
+      [1, '#120c15'],
+    ]);
+    ctx.strokeStyle = '#120c14';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.quadraticCurveTo(4, -27, 29, -22);
+    ctx.quadraticCurveTo(23, -12, 18, -11);
+    ctx.quadraticCurveTo(24, -6, 14, -4);
+    ctx.quadraticCurveTo(18, 0, 8, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Fanned molten feather spine highlights
+    ctx.strokeStyle = 'rgba(255, 206, 102, 0.74)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(4, -10);
+    ctx.quadraticCurveTo(14, -16, 25, -19.5);
+    ctx.moveTo(5, -6);
+    ctx.quadraticCurveTo(12, -10, 19, -11.5);
+    ctx.moveTo(4, -2);
+    ctx.quadraticCurveTo(9, -3.5, 14, -4.5);
+    ctx.stroke();
+    ctx.restore();
+
+    // Curved gilded beak with crisp ridge highlight
+    ctx.fillStyle = '#f3b24a';
+    ctx.strokeStyle = '#1a0e0e';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-16, -2.5);
+    ctx.quadraticCurveTo(-28, -2, -31, 3.5);
+    ctx.quadraticCurveTo(-24, 3.8, -16, 3.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fff0bd';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-18, -1.2);
+    ctx.quadraticCurveTo(-25, -0.8, -28.5, 1.8);
+    ctx.stroke();
+
+    // Three glowing amber sun-eyes (signature Yatagarasu detail)
+    const eyeGlow = 0.78 + Math.sin(tick * 0.25 + cloud.phase) * 0.2;
+    ctx.fillStyle = `rgba(255, 224, 118, ${eyeGlow})`;
+    ctx.beginPath();
+    ctx.arc(-11.5, -2.6, 2.5, 0, Math.PI * 2);
+    ctx.arc(-6.2, -5.8, 1.9, 0, Math.PI * 2);
+    ctx.arc(-9.2, 2.2, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff4b33';
+    ctx.beginPath();
+    ctx.arc(-12, -2.6, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff7d6';
+    ctx.beginPath();
+    ctx.arc(-12.5, -3.2, 0.55, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp wing-tuck glint during dive apex
+    if (tuck > 0.78) {
+      const glint = (tuck - 0.78) / 0.22;
+      ctx.strokeStyle = `rgba(255, 232, 150, ${glint * 0.9})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-22, -13);
+      ctx.lineTo(-10, -13);
+      ctx.moveTo(-16, -19);
+      ctx.lineTo(-16, -7);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  private drawSpiritMoth(ctx: CanvasRenderingContext2D, cloud: StormCloud, tick: number): void {
+    const flap = Math.sin(tick * 0.22 + cloud.phase);
+    const wingYScale = 0.42 + (flap + 1) * 0.34;
+    const flutterRot = Math.cos(tick * 0.08 + cloud.phase) * 0.14;
+
+    ctx.save();
+    ctx.translate(cloud.x, cloud.y);
+    ctx.scale(cloud.scale, cloud.scale);
+    ctx.rotate(flutterRot);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Trailing starlight dust behind the scalloped wings
+    for (let i = 0; i < 5; i++) {
+      const drift = ((tick * 1.15 + i * 16 + cloud.phase * 13) % 46) + 10;
+      const dy = Math.sin(tick * 0.14 + i * 1.9 + cloud.phase) * 14;
+      const a = Math.max(0, 1 - drift / 56) * 0.72;
+      ctx.fillStyle = i % 2 === 0 ? `rgba(229, 214, 255, ${a})` : `rgba(170, 235, 255, ${a})`;
+      ctx.beginPath();
+      ctx.arc(drift, dy, 1.9 - (drift / 56) * 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    this.drawGlow(ctx, 2, 0, 40, '#c7a4ff', 0.36 + flap * 0.06);
+
+    // Upper & lower scalloped translucent luna-moth wings (cached gradients + venation lace)
+    const mothTailGrad = this.getCachedLinearGrad(ctx, 'moth_tail', 0, 4, 24, 34, [
+      [0, 'rgba(218, 206, 255, 0.88)'],
+      [0.55, 'rgba(148, 114, 224, 0.78)'],
+      [1, 'rgba(116, 86, 198, 0.25)'],
+    ]);
+    const mothWingGrad = this.getCachedLinearGrad(ctx, 'moth_wing', -16, -2, 18, 34, [
+      [0, 'rgba(246, 242, 255, 0.95)'],
+      [0.42, 'rgba(196, 174, 255, 0.9)'],
+      [0.82, 'rgba(120, 88, 196, 0.84)'],
+      [1, 'rgba(78, 46, 140, 0.88)'],
+    ]);
+
+    const drawWingPair = (mirrorY: 1 | -1, scaleX: number) => {
+      ctx.save();
+      ctx.scale(scaleX, mirrorY * wingYScale);
+
+      // Trailing hindwing ribbon tail
+      ctx.fillStyle = mothTailGrad;
+      ctx.strokeStyle = 'rgba(49, 27, 88, 0.72)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(4, 2);
+      ctx.quadraticCurveTo(22, 8, 28, 22);
+      ctx.quadraticCurveTo(32, 30, 38, 34);
+      ctx.quadraticCurveTo(26, 33, 21, 24);
+      ctx.quadraticCurveTo(10, 24, 0, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Main scalloped forewing
+      ctx.fillStyle = mothWingGrad;
+      ctx.strokeStyle = '#331d5b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-6, 2);
+      ctx.quadraticCurveTo(-18, 24, -4, 34);
+      ctx.quadraticCurveTo(4, 28, 11, 31);
+      ctx.quadraticCurveTo(18, 22, 18, 14);
+      ctx.quadraticCurveTo(16, 6, 4, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Delicate radiating silver wing veins
+      ctx.strokeStyle = 'rgba(244, 238, 255, 0.45)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(-2, 4);
+      ctx.quadraticCurveTo(-7, 15, -5, 29);
+      ctx.moveTo(1, 4);
+      ctx.quadraticCurveTo(5, 16, 9, 28);
+      ctx.moveTo(3, 5);
+      ctx.quadraticCurveTo(11, 11, 15.5, 16);
+      ctx.stroke();
+
+      // Scalloped pale border accent edge
+      ctx.strokeStyle = 'rgba(202, 240, 255, 0.6)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-10, 22);
+      ctx.quadraticCurveTo(-4, 32, 10, 29);
+      ctx.stroke();
+
+      // Luminous moon eyespot with inner crescent
+      ctx.fillStyle = '#fef6ff';
+      ctx.strokeStyle = '#5c3c9e';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(-1, 18, 4.4, 3.2, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#9be8ff';
+      ctx.beginPath();
+      ctx.arc(-1.8, 18, 1.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-2.5, 17.3, 0.75, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    drawWingPair(-1, 0.94);
+    drawWingPair(1, 1.0);
+
+    // Velvet silver-indigo thorax & segmented abdomen (cached gradient)
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'moth_body', -16, 0, 14, 0, [
+      [0, '#f4eeff'],
+      [0.5, '#7c5db8'],
+      [1, '#3b2466'],
+    ]);
+    ctx.strokeStyle = '#251442';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(-1, 0, 15, 5.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle velvet thorax ring bands
+    ctx.strokeStyle = 'rgba(236, 224, 255, 0.42)';
+    ctx.lineWidth = 0.95;
+    ctx.beginPath();
+    ctx.moveTo(-4, -4.6);
+    ctx.lineTo(-4, 4.6);
+    ctx.moveTo(2, -4.4);
+    ctx.lineTo(2, 4.4);
+    ctx.moveTo(7.5, -3.5);
+    ctx.lineTo(7.5, 3.5);
+    ctx.stroke();
+
+    // Feathered plumed silver antennae
+    const antWave = Math.sin(tick * 0.18 + cloud.phase) * 2.2;
+    ctx.strokeStyle = '#f2eaff';
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(-13, -2);
+    ctx.quadraticCurveTo(-24, -10 + antWave, -28, -5 + antWave);
+    ctx.moveTo(-13, 2);
+    ctx.quadraticCurveTo(-24, 9 - antWave, -28, 4 - antWave);
+    ctx.stroke();
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = 'rgba(220, 206, 255, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(-19, -5.8 + antWave * 0.3);
+    ctx.lineTo(-20.5, -9.2 + antWave * 0.45);
+    ctx.moveTo(-23, -7 + antWave * 0.65);
+    ctx.lineTo(-24.8, -10.1 + antWave * 0.8);
+    ctx.moveTo(-19, 5.4 - antWave * 0.3);
+    ctx.lineTo(-20.5, 8.8 - antWave * 0.45);
+    ctx.moveTo(-23, 6.4 - antWave * 0.65);
+    ctx.lineTo(-24.8, 9.6 - antWave * 0.8);
+    ctx.stroke();
+
+    // Soft pearl head eyes
+    ctx.fillStyle = '#d4f6ff';
+    ctx.beginPath();
+    ctx.arc(-12.5, -2, 1.8, 0, Math.PI * 2);
+    ctx.arc(-12.5, 2, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  private drawTempestCarp(ctx: CanvasRenderingContext2D, cloud: StormCloud, tick: number): void {
+    const dir = cloud.dir ?? -1;
+    const spawnX = cloud.spawnX ?? CANONICAL_PLAY_WIDTH + 72;
+    const span = Math.max(460, spawnX * 0.95);
+    const u = Math.max(0, Math.min(1, (spawnX - cloud.x) / span));
+    // Auto-tilt carp nose along its leaping parabola
+    const slope = dir * Math.cos(u * Math.PI) * 0.72;
+    const swim = Math.sin(tick * 0.25 + cloud.phase);
+
+    ctx.save();
+    ctx.translate(cloud.x, cloud.y);
+    ctx.scale(cloud.scale, cloud.scale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Jade sky-spray droplets arching behind the koi
+    for (let i = 0; i < 4; i++) {
+      const drift = ((tick * 1.7 + i * 17 + cloud.phase * 9) % 44) + 16;
+      const dy = Math.sin(i * 1.7 + tick * 0.14) * 9 - dir * (drift * 0.16);
+      const a = Math.max(0, 1 - drift / 60) * 0.68;
+      ctx.fillStyle = `rgba(118, 240, 218, ${a})`;
+      ctx.beginPath();
+      ctx.arc(drift, dy, 2.5 - (drift / 60) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.rotate(slope);
+    this.drawGlow(ctx, -4, 0, 42, '#4ee0cf', 0.32);
+
+    // Translucent forked jade tail fin (cached gradient + delicate fin rays)
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'carp_tail', 14, 0, 44, 0, [
+      [0, '#2a6ea8'],
+      [0.55, 'rgba(94, 224, 210, 0.86)'],
+      [1, 'rgba(196, 255, 244, 0.62)'],
+    ]);
+    ctx.strokeStyle = '#123859';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(16, -2);
+    ctx.quadraticCurveTo(31, -17 + swim * 4.5, 42, -13 + swim * 6.5);
+    ctx.quadraticCurveTo(32, -2 + swim * 2, 28, 0 + swim * 1.5);
+    ctx.quadraticCurveTo(33, 6 + swim * 2, 41, 13 + swim * 6);
+    ctx.quadraticCurveTo(28, 17 + swim * 4, 16, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(218, 255, 248, 0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(19, -1);
+    ctx.quadraticCurveTo(30, -9 + swim * 3, 38, -11 + swim * 5);
+    ctx.moveTo(19, 2);
+    ctx.quadraticCurveTo(30, 8 + swim * 3, 37, 11 + swim * 4.8);
+    ctx.stroke();
+
+    // Sweeping dorsal fin crest with fin rays
+    ctx.fillStyle = 'rgba(112, 232, 216, 0.82)';
+    ctx.strokeStyle = '#164262';
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    ctx.moveTo(-10, -8);
+    ctx.quadraticCurveTo(2, -23 + swim * 2, 17, -14 + swim * 2);
+    ctx.quadraticCurveTo(10, -8, -10, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(212, 255, 246, 0.46)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-3, -10);
+    ctx.lineTo(1, -17.5 + swim * 1.6);
+    ctx.moveTo(3, -10);
+    ctx.lineTo(8, -16 + swim * 1.6);
+    ctx.stroke();
+
+    // Armored cobalt & antique-brass koi body (cached gradient)
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'carp_body', -26, -12, 18, 12, [
+      [0, '#224e8f'],
+      [0.45, '#2b6cb0'],
+      [0.85, '#193766'],
+      [1, '#12274a'],
+    ]);
+    ctx.strokeStyle = '#0d1f3a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-27, 0);
+    ctx.quadraticCurveTo(-18, -14, 0, -12.5);
+    ctx.quadraticCurveTo(16, -10, 21, 0);
+    ctx.quadraticCurveTo(15, 11.5, -2, 12.5);
+    ctx.quadraticCurveTo(-18, 12, -27, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pale belly highlight & double staggered brass armor scale arcs
+    ctx.fillStyle = '#e5cf8e';
+    ctx.beginPath();
+    ctx.ellipse(-4, 8.5, 13, 3.2, 0.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(244, 208, 118, 0.72)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let s = 0; s < 3; s++) {
+      const sx = -8 + s * 8;
+      ctx.moveTo(sx + Math.cos(-1.05) * 5, -2.5 + Math.sin(-1.05) * 5);
+      ctx.arc(sx, -2.5, 5, -1.05, 1.05);
+    }
+    for (let s = 0; s < 2; s++) {
+      const sx = -4 + s * 8;
+      ctx.moveTo(sx + Math.cos(-0.9) * 4.5, 3 + Math.sin(-0.9) * 4.5);
+      ctx.arc(sx, 3, 4.5, -0.9, 0.9);
+    }
+    ctx.stroke();
+
+    // Antique brass gill plate, forehead jewel & glowing jade eye
+    ctx.strokeStyle = '#f2c866';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(-11, 0, 7.5, -0.9, 0.9);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff6d59';
+    ctx.beginPath();
+    ctx.ellipse(-20.5, -5.5, 2.8, 1.6, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#92ffea';
+    ctx.beginPath();
+    ctx.arc(-17.5, -2.5, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0d2236';
+    ctx.beginPath();
+    ctx.arc(-18.2, -2.5, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#eafffa';
+    ctx.beginPath();
+    ctx.arc(-18.8, -3.1, 0.55, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flowing pectoral fin with fine ray highlights
+    ctx.fillStyle = 'rgba(130, 240, 224, 0.8)';
+    ctx.strokeStyle = '#153a5a';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-10, 4);
+    ctx.quadraticCurveTo(-2, 18 + swim * 3, 12, 19 + swim * 4);
+    ctx.quadraticCurveTo(6, 9, -4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(220, 255, 248, 0.45)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(-5, 6);
+    ctx.quadraticCurveTo(1, 13 + swim * 2, 7, 15.5 + swim * 3);
+    ctx.stroke();
+
+    // Long golden koi barbels streaming back
+    ctx.strokeStyle = '#f5ce71';
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(-25, 2);
+    ctx.quadraticCurveTo(-18, 11, 2, 12 + swim * 3);
+    ctx.moveTo(-23, -1);
+    ctx.quadraticCurveTo(-12, -9, 6, -7 - swim * 2.5);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  private drawMirrorCrane(ctx: CanvasRenderingContext2D, cloud: StormCloud, tick: number): void {
+    const hovering = !cloud.darted && (cloud.hoverTicks ?? 0) > 0;
+    const darted = Boolean(cloud.darted);
+    const hoverPulse = hovering ? Math.sin(tick * 0.45 + cloud.phase) * 0.5 + 0.5 : 0;
+    const wingBeat = hovering
+      ? Math.sin(tick * 0.34 + cloud.phase) * 6
+      : darted
+      ? -2
+      : Math.sin(tick * 0.16 + cloud.phase) * 10;
+
+    ctx.save();
+    ctx.translate(cloud.x, cloud.y);
+    ctx.scale(cloud.scale, cloud.scale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Darting speed streaks when flying at high speed
+    if (darted) {
+      ctx.strokeStyle = 'rgba(255, 240, 224, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(14, -10);
+      ctx.lineTo(54, -10);
+      ctx.moveTo(18, 0);
+      ctx.lineTo(66, 0);
+      ctx.moveTo(14, 10);
+      ctx.lineTo(50, 10);
+      ctx.stroke();
+    }
+
+    // Sacred ornate golden mirror halo behind head/neck (brightest during hover telegraph)
+    const haloAlpha = hovering ? 0.65 + hoverPulse * 0.3 : darted ? 0.38 : 0.45;
+    const haloR = hovering ? 19 + hoverPulse * 3 : 16;
+    this.drawGlow(ctx, -10, -2, hovering ? 46 : 36, hovering ? '#ff5550' : '#ffd27a', hovering ? 0.42 : 0.28);
+    ctx.strokeStyle = hovering
+      ? `rgba(255, 212, 114, ${haloAlpha})`
+      : `rgba(246, 200, 104, ${haloAlpha})`;
+    ctx.lineWidth = hovering ? 2.4 : 1.7;
+    ctx.beginPath();
+    ctx.arc(-8, -2, haloR, 0, Math.PI * 2);
+    ctx.stroke();
+    // Subtle cardinal bronze-mirror ticks
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-8, -2 - haloR - 2.6);
+    ctx.lineTo(-8, -2 - haloR + 1.5);
+    ctx.moveTo(-8, -2 + haloR - 1.5);
+    ctx.lineTo(-8, -2 + haloR + 2.6);
+    ctx.moveTo(-8 - haloR - 2.6, -2);
+    ctx.lineTo(-8 - haloR + 1.5, -2);
+    ctx.moveTo(-8 + haloR - 1.5, -2);
+    ctx.lineTo(-8 + haloR + 2.6, -2);
+    ctx.stroke();
+
+    // Trailing scarlet silk ribbon from the back of the neck with gold-tipped tassel
+    const rWave = Math.sin(tick * 0.2 + cloud.phase) * 6;
+    const rTipY = -2 - rWave * 0.4;
+    ctx.strokeStyle = '#d9323f';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -3);
+    ctx.quadraticCurveTo(10, -11 + rWave * 0.4, 24, -4 + rWave);
+    ctx.quadraticCurveTo(36, 3 + rWave * 0.6, 48, rTipY);
+    ctx.stroke();
+    ctx.fillStyle = '#f5c768';
+    ctx.beginPath();
+    ctx.arc(48, rTipY, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sumi-ink trailing legs
+    ctx.strokeStyle = '#1f232b';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(10, 4);
+    ctx.lineTo(31, 6);
+    ctx.moveTo(12, 6);
+    ctx.lineTo(29, 10);
+    ctx.stroke();
+
+    // Back wing
+    ctx.fillStyle = '#e7edf2';
+    ctx.strokeStyle = '#252a34';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-2, -1);
+    ctx.quadraticCurveTo(8, -22 - wingBeat * 0.65, 26, -16 - wingBeat * 0.5);
+    ctx.quadraticCurveTo(18, -4, 6, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Ivory crane torso with sumi-ink tail primaries (cached gradient)
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'crane_body', -16, -6, 20, 8, [
+      [0, '#ffffff'],
+      [0.65, '#eef1f5'],
+      [1, '#262b35'],
+    ]);
+    ctx.strokeStyle = '#1b1f28';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(2, 1, 16, 7.2, -0.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Front wing (swept razor-sleek when darting, fanned majestically when hovering)
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#1d222c';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    if (darted) {
+      ctx.moveTo(-4, 0);
+      ctx.quadraticCurveTo(12, -12, 34, -8);
+      ctx.quadraticCurveTo(22, 0, 8, 4);
+    } else {
+      ctx.moveTo(-5, 0);
+      ctx.quadraticCurveTo(4, -27 + wingBeat, 30, -21 + wingBeat);
+      ctx.quadraticCurveTo(20, -10 + wingBeat * 0.5, 24, -4 + wingBeat * 0.35);
+      ctx.quadraticCurveTo(12, 2, 4, 4);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sumi-ink secondary wingtip band & layered primary feather lines
+    ctx.fillStyle = '#1f242e';
+    ctx.beginPath();
+    if (darted) {
+      ctx.moveTo(18, -8);
+      ctx.lineTo(34, -8);
+      ctx.lineTo(24, -2);
+    } else {
+      ctx.moveTo(14, -18 + wingBeat * 0.85);
+      ctx.lineTo(30, -21 + wingBeat);
+      ctx.lineTo(20, -9 + wingBeat * 0.5);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(31, 36, 46, 0.28)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    if (!darted) {
+      ctx.moveTo(6, -12 + wingBeat * 0.45);
+      ctx.lineTo(18, -14 + wingBeat * 0.72);
+      ctx.moveTo(7, -7 + wingBeat * 0.3);
+      ctx.lineTo(18, -8 + wingBeat * 0.48);
+    } else {
+      ctx.moveTo(8, -4);
+      ctx.lineTo(22, -6);
+    }
+    ctx.stroke();
+
+    // Slender crane neck & head
+    ctx.strokeStyle = '#1e222b';
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.moveTo(-9, -1);
+    ctx.quadraticCurveTo(-17, -6, -23, -3);
+    ctx.stroke();
+    ctx.strokeStyle = '#fbfcfd';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(-9, -1);
+    ctx.quadraticCurveTo(-17, -6, -23, -3);
+    ctx.stroke();
+
+    // Crimson crown cap with sunlit highlight
+    ctx.fillStyle = '#d62f3e';
+    ctx.beginPath();
+    ctx.ellipse(-22.5, -6.2, 4.4, 2.3, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 198, 192, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(-23.2, -6.8, 1.8, 0.8, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spear-like ebony/ivory beak
+    ctx.fillStyle = '#252932';
+    ctx.beginPath();
+    ctx.moveTo(-25, -4);
+    ctx.lineTo(-39, -2.5);
+    ctx.lineTo(-25, -0.6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Eye & intense crimson hover flare telegraph
+    ctx.fillStyle = hovering ? '#ff3847' : '#252932';
+    ctx.beginPath();
+    ctx.arc(-22.8, -3.2, hovering ? 2.4 : 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (hovering) {
+      const flare = 10 + hoverPulse * 8;
+      ctx.strokeStyle = `rgba(255, 76, 86, ${0.72 + hoverPulse * 0.28})`;
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(-22.8 - flare, -3.2);
+      ctx.lineTo(-22.8 + flare, -3.2);
+      ctx.moveTo(-22.8, -3.2 - flare * 0.65);
+      ctx.lineTo(-22.8, -3.2 + flare * 0.65);
+      ctx.stroke();
+      ctx.fillStyle = '#fff5f0';
+      ctx.beginPath();
+      ctx.arc(-22.8, -3.2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  private drawEclipseKirin(ctx: CanvasRenderingContext2D, cloud: StormCloud, tick: number): void {
+    const stridePhase = (cloud.age ?? tick) * 0.055 + cloud.phase;
+    const hopSin = Math.sin(stridePhase);
+    const gallop = Math.sin(stridePhase * 2);
+    // Tilt upward while rising in a stride hop, level at apex, dive slightly on landing
+    const pitch = -Math.sign(hopSin) * Math.cos(stridePhase) * 0.22;
+
+    ctx.save();
+    ctx.translate(cloud.x, cloud.y);
+    ctx.scale(cloud.scale, cloud.scale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Golden pulsing hoof ring underneath on stride takeoff/landing
+    const nearGround = 1 - Math.abs(hopSin);
+    if (nearGround > 0.25) {
+      ctx.strokeStyle = `rgba(255, 206, 98, ${(nearGround - 0.25) * 0.72})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(-2, 19, 14 + nearGround * 10, 4.2 + nearGround * 1.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Eclipse corona ring & dark inner crescent disc behind shoulders/antlers
+    ctx.save();
+    ctx.translate(-6, -4);
+    this.drawGlow(ctx, 0, 0, 48, '#f0945e', 0.36);
+    ctx.fillStyle = 'rgba(18, 12, 34, 0.28)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 206, 102, 0.62)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 118, 166, 0.48)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26.5, tick * 0.03, tick * 0.03 + Math.PI * 1.35);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.rotate(pitch);
+
+    // Flowing flame-aurora tail plume (cached gradient)
+    const maneWave = Math.sin(tick * 0.2 + cloud.phase) * 4;
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'kirin_tail', 14, -2, 42, -4, [
+      [0, '#ff8f9c'],
+      [0.55, '#ffd068'],
+      [1, 'rgba(255, 238, 178, 0.2)'],
+    ]);
+    ctx.beginPath();
+    ctx.moveTo(15, -2);
+    ctx.quadraticCurveTo(28, -14 + maneWave, 42, -8 + maneWave);
+    ctx.quadraticCurveTo(32, 0 + maneWave * 0.5, 40, 6 + maneWave);
+    ctx.quadraticCurveTo(24, 6, 15, 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Articulated bounding midnight-indigo legs with feathered fetlocks & molten-gold hooves
+    const drawLeg = (hipX: number, hipY: number, swing: number, back: boolean) => {
+      const kneeX = hipX + swing * 7 + (back ? 4 : -4);
+      const kneeY = hipY + 9;
+      const hoofX = kneeX + swing * 8 + (back ? 6 : -3);
+      const hoofY = kneeY + 7;
+      ctx.strokeStyle = back ? '#171530' : '#25214d';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(hoofX, hoofY);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 198, 108, 0.7)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(hoofX - 1.5, hoofY - 3.5);
+      ctx.lineTo(hoofX + 3.5, hoofY - 5);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(hoofX, hoofY, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawLeg(11, 4, -gallop * 0.85, true);
+    drawLeg(-9, 4, gallop * 0.85, false);
+
+    // Sleek midnight-indigo kirin body with golden armor plates (cached gradient)
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'kirin_body', -22, -10, 18, 10, [
+      [0, '#362e6e'],
+      [0.55, '#1d1942'],
+      [1, '#120f2b'],
+    ]);
+    ctx.strokeStyle = '#e7b854';
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 18, 8.5, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle overlapping golden belly plate scales
+    ctx.strokeStyle = 'rgba(245, 206, 114, 0.52)';
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(-10, 6.2);
+    ctx.quadraticCurveTo(-4, 8.5, 2, 6.6);
+    ctx.moveTo(2, 6.6);
+    ctx.quadraticCurveTo(8, 8.2, 13, 5.4);
+    ctx.stroke();
+
+    // Flame-aurora dorsal mane sweeping along neck & back (cached gradient)
+    ctx.fillStyle = this.getCachedLinearGrad(ctx, 'kirin_mane', -16, -22, 14, -4, [
+      [0, '#ff6d9c'],
+      [0.5, '#ffbe58'],
+      [1, '#ff7d6b'],
+    ]);
+    ctx.beginPath();
+    ctx.moveTo(-17, -9);
+    ctx.quadraticCurveTo(-8, -22 + maneWave * 0.35, 3, -15 + maneWave * 0.25);
+    ctx.quadraticCurveTo(10, -20 + maneWave * 0.3, 18, -11);
+    ctx.quadraticCurveTo(6, -6, -12, -3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Elevated dragon-stag neck & sculpted head
+    ctx.fillStyle = '#252052';
+    ctx.strokeStyle = '#f2c866';
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(-10, -3);
+    ctx.quadraticCurveTo(-18, -14, -28, -9);
+    ctx.quadraticCurveTo(-33, -6, -31, -2);
+    ctx.quadraticCurveTo(-22, 2, -11, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Branching molten-gold stag antlers
+    ctx.strokeStyle = '#ffd97a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-19, -11);
+    ctx.quadraticCurveTo(-16, -25, -8, -30);
+    ctx.moveTo(-16, -19);
+    ctx.lineTo(-22, -25);
+    ctx.moveTo(-12, -24);
+    ctx.lineTo(-10, -32);
+    ctx.moveTo(-14, -22);
+    ctx.lineTo(-5, -24);
+    ctx.stroke();
+
+    // Glowing rose-gold kirin eye with glint
+    ctx.fillStyle = '#ffe999';
+    ctx.beginPath();
+    ctx.arc(-23, -6.5, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff5c8a';
+    ctx.beginPath();
+    ctx.arc(-23.4, -6.5, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff9df';
+    ctx.beginPath();
+    ctx.arc(-23.9, -7.1, 0.5, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }
@@ -7458,6 +9348,15 @@ export class DragonRenderer {
         Math.PI * 2
       );
       ctx.fill();
+
+      // Subtle carved armor scale chevron on forward segments
+      if (i < count - 2) {
+        ctx.strokeStyle = `rgba(${style.accentRgb}, ${0.34 - i * 0.04})`;
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.arc(px + 1.2, py, r * 0.68, -0.95, 0.95);
+        ctx.stroke();
+      }
     }
 
     ctx.globalAlpha = baseAlpha;
@@ -7509,10 +9408,14 @@ export class DragonRenderer {
     ctx.ellipse(-11.5, 2.8, 8.6, 7.0, -0.05, 0, Math.PI * 2);
     ctx.fill();
 
-    // Soft belly & chin highlight
+    // Soft belly, chin highlight & subtle forehead porcelain sheen
     ctx.fillStyle = style.belly;
     ctx.beginPath();
     ctx.ellipse(-10.5, 8.0, 5.8, 2.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255, 255, 255, 0.14)`;
+    ctx.beginPath();
+    ctx.ellipse(-7, -5.8, 5.8, 2.1, -0.22, 0, Math.PI * 2);
     ctx.fill();
 
     // Warm curved brow ridge
@@ -7627,7 +9530,7 @@ export class DragonRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Lower jaw plate
+    // Lower jaw plate & sculpted cheekbone sheen
     ctx.fillStyle = style.belly;
     ctx.beginPath();
     ctx.moveTo(-17.5, 9.2);
@@ -7636,6 +9539,13 @@ export class DragonRenderer {
     ctx.quadraticCurveTo(-6, 9.2, -16, 7.4);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 226, 158, 0.34)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-16, -0.6);
+    ctx.lineTo(-2, -9.8);
+    ctx.lineTo(8, -4.8);
+    ctx.stroke();
 
     // Flickering hot ember glow inside the roaring maw (unmistakable Enraged cue)
     ctx.fillStyle = `rgba(255, 111, 61, ${0.65 + pulse * 0.3})`;
@@ -7753,11 +9663,17 @@ export class DragonRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // Underside jaw sheen
+    // Underside jaw sheen & sleek prow highlight
     ctx.fillStyle = style.belly;
     ctx.beginPath();
     ctx.ellipse(-5, 6.2, 7.8, 2.5, 0.08, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-19, -0.5);
+    ctx.quadraticCurveTo(-9, -8.2, 4, -7.2);
+    ctx.stroke();
 
     // Luminous crest stripe sweeping across brow
     ctx.fillStyle = style.accent;
@@ -7829,6 +9745,20 @@ export class DragonRenderer {
     const blinkSafe = !isTitle && state.safeTicks > 0 && state.safeTicks < 88 && state.safeTicks % 10 >= 6;
     const extraCount = isTitle ? 5 : Math.min(state.tailSegments.length, MAX_VISIBLE_TAIL_EXTRA);
     const totalSegments = 5 + extraCount;
+
+    // Charged Tail Lantern Burst warm golden tip pulse (no extra HUD clutter)
+    const burstReady =
+      !isTitle &&
+      state.tailSegments.length >= TAIL_BURST_MIN_TAIL &&
+      state.tailBurstCooldownTicks <= 0;
+    if (burstReady) {
+      const lastIdx = totalSegments - 1;
+      const tipSpacing = shape === 'phoenix' ? 8.8 : 8.4;
+      const tipX = headX - 11 - lastIdx * tipSpacing - 2;
+      const tipWave = Math.sin(tick * 0.115 - lastIdx * 0.68) * (4.6 + Math.min(lastIdx * 0.28, 3.2));
+      const tipY = sampleTrail(state, (lastIdx + 1) * 4) + offsetY + tipWave;
+      this.drawGlow(ctx, tipX, tipY, 22 + Math.sin(tick * 0.16) * 5, '#ffd466', 0.62);
+    }
 
     // Draw cosmetic tail-tip charm smoothly attached behind the last segment
     if (charm !== 'none') {

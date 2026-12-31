@@ -10,6 +10,19 @@ import {
   YELLOW_ORB_COL,
 } from './tasks';
 import {
+  getIncidentDef,
+  getIncidentEnvelope,
+  INCIDENT_FADE_TICKS,
+  INCIDENT_RECENT_MEMORY,
+  INCIDENT_TELEGRAPH_TICKS,
+  INCIDENT_WARMUP_TICKS,
+  IncidentDefinition,
+  pickNextIncident,
+  rollIncidentCooldown,
+} from './incidents';
+import {
+  ASCENT_CHARGE_TARGET,
+  ASCENT_DURATION_TICKS,
   CANONICAL_PLAY_WIDTH,
   CloudKind,
   COMBO_LENGTH,
@@ -20,9 +33,13 @@ import {
   DragonSkinId,
   GameEvent,
   GameMode,
+  IncidentId,
   MAGNET_DURATION_TICKS,
   MAX_LIVES,
-  ONI_STYLE_IDS,
+  MYTHICAL_ENEMY_UNLOCKS,
+  MythicalEnemyKind,
+  ONI_STYLE_UNLOCKS,
+  OniStyleId,
   ORB_COLORS,
   OrbColor,
   PersistentStats,
@@ -34,8 +51,17 @@ import {
   SimState,
   SkyPalette,
   StarOrb,
-  STARS_PER_TAIL_SEGMENT,
   StormCloud,
+  TAIL_BURST_COOLDOWN_TICKS,
+  TAIL_BURST_MIN_TAIL,
+  TAIL_BURST_SPEED_THRESHOLD,
+  WAVE_BASE_DURATION_TICKS,
+  WAVE_BREATHER_TICKS,
+  WAVE_DURATION_STEP_TICKS,
+  WAVE_MAX_DURATION_TICKS,
+  WAVE_POINT_STEP,
+  WAVE_SHIMMER_TICKS,
+  WAVE_WARNING_TICKS,
   WeatherKind,
   WORLD_HEIGHT,
 } from './types';
@@ -99,7 +125,7 @@ export function createInitialState(options: {
     lantern: null,
     pearl: null,
     nextCloudTicks: 210, // Generous safe opening runway (~3.5s)
-    nextLanternTicks: 480,
+    nextLanternTicks: 780, // ~13s first Golden Festival Lantern
     nextPearlTicks: 460, // Friendly early Pearl (~7.6s), lengthening as Light climbs
     nextEntityId: 4,
     seed: options.seed ?? Math.random() * 1000,
@@ -127,6 +153,35 @@ export function createInitialState(options: {
     taskToast: null,
     tierToast: null,
     tier150Announced: false,
+    // In-flight bonus depth systems (paced more calmly so each sighting feels special)
+    rings: [],
+    nextRingTicks: 420, // ~7s first Jade Cloud Ring
+    ringStreak: 0,
+    comet: null,
+    nextCometTicks: 1560, // ~26s first Shooting Star / Comet
+    ascentCharge: 0,
+    ascentTicks: 0,
+    tailBurstCooldownTicks: 0,
+    ringsPassed: 0,
+    goldenGatesPassed: 0,
+    cometsCaught: 0,
+    grazes: 0,
+    tailBursts: 0,
+    ascentCount: 0,
+    wavePhase: 'idle',
+    waveNumber: 0,
+    waveTimerTicks: 0,
+    nextWaveMilestone: WAVE_POINT_STEP,
+    waveShimmerTicks: 0,
+    wavesCleared: 0,
+    activeIncident: null,
+    nextIncidentTicks: INCIDENT_WARMUP_TICKS,
+    recentIncidents: [],
+    incidentCount: 0,
+    incidentBonusScore: 0,
+    incidentBonusOrbs: 0,
+    extraComet: null,
+    extraLanterns: [],
   };
 }
 
@@ -348,6 +403,7 @@ export interface DifficultyParams {
   gateChance: number;
   waveChance: number;
   pearlIntervalTicks: number;
+  maxActiveDragons: number;
 }
 
 // Per-milestone speed increments so crossing 100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000+ feels noticeably livelier
@@ -394,22 +450,30 @@ export function getDifficultyParams(score: number, _worldWidth = CANONICAL_PLAY_
   if (level > MILESTONE_SPEED_STEPS.length) {
     stepBonus += (level - MILESTONE_SPEED_STEPS.length) * 0.04;
   }
-  const speedFactor = Math.min(2.85, 1 + earlyRamp + stepBonus + tension * 0.22);
+  const atOrPast1000 = safeScore >= 1000;
+  const maxActiveDragons = atOrPast1000 ? 4 : 3;
+  const speedFactor = Math.min(
+    2.92,
+    (1 + earlyRamp + stepBonus + tension * 0.22) * (atOrPast1000 ? 1.06 : 1)
+  );
 
   // Boost vertical dragon handling smoothly alongside speed so tight weaves stay crisp
-  const handlingMul = Math.min(1.28, 1 + (speedFactor - 1) * 0.15);
+  const handlingMul = Math.min(1.3, 1 + (speedFactor - 1) * 0.15);
 
   // Strictly identical cadence across portrait, landscape, tablet, and desktop
   const orbInterval = Math.max(38, 52 - level);
-  const cloudMinDelay = Math.max(38, Math.round(66 - level * 2.5 - tension * 10));
+  const cloudMinDelay = atOrPast1000
+    ? Math.max(48, Math.round(62 - level * 1.4))
+    : Math.max(62, Math.round(80 - level * 2.2 - tension * 10));
   const cloudBaseDelay = Math.max(
     cloudMinDelay,
     Math.round(
-      175 -
+      (175 -
         Math.min(safeScore, 100) * 0.65 -
         Math.min(post150, 220) * 0.16 -
         level * 6 -
-        tension * 20
+        tension * 20) *
+        (atOrPast1000 ? 1.06 : 1.18)
     )
   );
 
@@ -423,11 +487,15 @@ export function getDifficultyParams(score: number, _worldWidth = CANONICAL_PLAY_
   const swiftAimFactor = safeScore < 150 ? 0 : Math.min(0.68, 0.34 + tension * 0.34);
 
   // Formation odds & fair escape lane gap (strictly Classic mode; Zen never spawns Oni)
-  const pairChance = safeScore < 90 ? 0 : Math.min(0.34, 0.18 + tension * 0.16);
-  const gateChance = safeScore < 150 ? 0 : Math.min(0.32, 0.16 + tension * 0.16);
+  const pairChance = safeScore < 90 ? 0 : Math.min(0.32, 0.16 + tension * 0.14);
+  const gateChance = safeScore < 150 ? 0 : Math.min(0.3, 0.15 + tension * 0.15);
   const waveChance =
-    safeScore < 280 ? 0 : Math.min(0.24, 0.12 + Math.min(1, (safeScore - 280) / 720) * 0.12);
-  const minGateGap = Math.max(104, Math.round(138 - tension * 34));
+    safeScore < 280
+      ? 0
+      : Math.min(atOrPast1000 ? 0.22 : 0.14, 0.1 + Math.min(1, (safeScore - 280) / 720) * (atOrPast1000 ? 0.12 : 0.04));
+  const minGateGap = atOrPast1000
+    ? 118
+    : Math.max(134, Math.round(156 - tension * 22));
 
   // Scarcer healing Sky Pearls as Light rises so mistakes carry real weight deep into a run
   let pearlIntervalTicks = 920; // ~15.3s early warmup
@@ -461,6 +529,53 @@ export function getDifficultyParams(score: number, _worldWidth = CANONICAL_PLAY_
     gateChance,
     waveChance,
     pearlIntervalTicks,
+    maxActiveDragons,
+  };
+}
+
+export function getUnlockedOniStyles(score: number): OniStyleId[] {
+  const safeScore = Math.max(0, score);
+  const unlocked: OniStyleId[] = [];
+  for (const entry of ONI_STYLE_UNLOCKS) {
+    if (safeScore >= entry.score) {
+      unlocked.push(entry.id);
+    }
+  }
+  return unlocked;
+}
+
+export function getUnlockedMythicalEnemies(score: number): MythicalEnemyKind[] {
+  const safeScore = Math.max(0, score);
+  const unlocked: MythicalEnemyKind[] = [];
+  for (const entry of MYTHICAL_ENEMY_UNLOCKS) {
+    if (safeScore >= entry.score) {
+      unlocked.push(entry.kind);
+    }
+  }
+  return unlocked;
+}
+
+export function getClassicWaveTier(score: number): number {
+  return Math.min(5, Math.floor(Math.max(0, score) / 200));
+}
+
+export function getClassicWaveTuning(score: number) {
+  const tier = getClassicWaveTier(score);
+  const atOrPast1000 = score >= 1000;
+  return {
+    tier,
+    speedBoost: 1 + 0.09 + tier * 0.022,
+    galeBonus: 0.14 + tier * 0.04,
+    galeCap: 0.72,
+    thunderBonus: 0.12 + tier * 0.035,
+    thunderCap: 0.82,
+    swiftAimBonus: 0.06 + tier * 0.025,
+    swiftAimCap: 0.82,
+    delayMul: Math.max(0.56, 0.72 - tier * 0.032),
+    minDelay: atOrPast1000 ? 38 : Math.max(46, 54 - tier * 2),
+    waveStaggerX: atOrPast1000 ? 78 : 90,
+    waveCap: atOrPast1000 ? 0.36 : 0.26,
+    gateGapTighten: Math.min(6, tier),
   };
 }
 
@@ -474,6 +589,33 @@ function addScoreWithMul(state: SimState, rawPoints: number, scoreMul: number): 
   state.scoreFrac = Math.max(0, exact - gained);
   state.score += gained;
   return gained;
+}
+
+function addAscentCharge(
+  state: SimState,
+  amount: number,
+  dragonX: number,
+  events: GameEvent[]
+): void {
+  if (state.ascentTicks > 0) return;
+  state.ascentCharge += amount;
+  if (state.ascentCharge >= ASCENT_CHARGE_TARGET) {
+    state.ascentCharge = 0;
+    state.ascentTicks = ASCENT_DURATION_TICKS;
+    state.ascentCount += 1;
+    events.push({ type: 'ascent_start', x: dragonX, y: state.y });
+  }
+}
+
+export function getWaveDurationTicks(waveNumber: number): number {
+  return Math.min(
+    WAVE_MAX_DURATION_TICKS,
+    WAVE_BASE_DURATION_TICKS + Math.max(0, waveNumber - 1) * WAVE_DURATION_STEP_TICKS
+  );
+}
+
+export function getWaveClearBonus(waveNumber: number): number {
+  return Math.min(20, 10 + Math.max(0, waveNumber - 1) * 2);
 }
 
 function completeActiveTask(state: SimState, events: GameEvent[], scoreMul: number): void {
@@ -542,6 +684,251 @@ function completeActiveTask(state: SimState, events: GameEvent[], scoreMul: numb
   });
 }
 
+function pushIncidentCloud(
+  state: SimState,
+  playWidth: number,
+  kind: CloudKind,
+  y: number,
+  xOffset: number,
+  rng: RngFn,
+  dirOverride?: 1 | -1
+): boolean {
+  const difficulty = getDifficultyParams(state.score, playWidth);
+  let activeOnScreen = 0;
+  for (let i = 0; i < state.clouds.length; i++) {
+    if (state.clouds[i].x > -40) activeOnScreen += 1;
+  }
+  if (activeOnScreen >= difficulty.maxActiveDragons) return false;
+  if (kind === 'kirin' && state.clouds.some((c) => c.kind === 'kirin')) return false;
+
+  const unlockedStyles = getUnlockedOniStyles(state.score);
+  const clampedY = Math.max(82, Math.min(WORLD_HEIGHT - 102, y));
+  const spawnX = playWidth + xOffset;
+  const speedMul =
+    kind === 'crow'
+      ? 1.22
+      : kind === 'moth'
+      ? 0.94
+      : kind === 'carp'
+      ? 1.14
+      : kind === 'crane'
+      ? 1.18
+      : kind === 'kirin'
+      ? 1.16
+      : 1;
+  const scale =
+    kind === 'crow'
+      ? 1
+      : kind === 'moth'
+      ? 1.02
+      : kind === 'carp'
+      ? 1.04
+      : kind === 'crane'
+      ? 1.04
+      : kind === 'kirin'
+      ? 1.06
+      : 1;
+  state.clouds.push({
+    id: state.nextEntityId++,
+    x: spawnX,
+    y: clampedY,
+    baseY: clampedY,
+    kind,
+    phase: rng() * Math.PI * 2,
+    speedMul,
+    scale,
+    warned: kind !== 'gale' && kind !== 'crane',
+    aimLocked: false,
+    style: unlockedStyles[Math.floor(rng() * unlockedStyles.length) % unlockedStyles.length],
+    dir: dirOverride ?? (kind === 'crow' ? (clampedY < WORLD_HEIGHT * 0.48 ? 1 : -1) : undefined),
+    hoverTicks: kind === 'crane' ? 0 : undefined,
+    darted: kind === 'crane' ? false : undefined,
+    spawnX,
+    age: 0,
+  });
+  return true;
+}
+
+/** Triggers a specific random incident cleanly using the shared 4 runtime hooks. */
+export function startIncident(
+  state: SimState,
+  id: IncidentId,
+  playWidth = CANONICAL_PLAY_WIDTH,
+  rng: RngFn = Math.random,
+  events: GameEvent[] = []
+): void {
+  const def: IncidentDefinition = getIncidentDef(id);
+  const unlockedStyles = getUnlockedOniStyles(state.score);
+  const streakCol = state.combo.length > 0 ? state.combo[0] : YELLOW_ORB_COL;
+  const lockedColor: OrbColor | undefined =
+    id === 'sakura_squall'
+      ? RED_ORB_COL
+      : id === 'mirror_color_flip' || id === 'pearl_shrine'
+      ? streakCol
+      : undefined;
+  const lockedStyle =
+    id === 'tribe_parade'
+      ? unlockedStyles[Math.floor(rng() * unlockedStyles.length) % unlockedStyles.length]
+      : undefined;
+  const dir: 1 | -1 | undefined =
+    id === 'crosswind_gust' ? (rng() < 0.5 ? -1 : 1) : undefined;
+
+  state.activeIncident = {
+    id: def.id,
+    label: def.label,
+    phase: 'telegraph',
+    phaseTicksLeft: INCIDENT_TELEGRAPH_TICKS,
+    elapsedTicks: 0,
+    totalTicks: INCIDENT_TELEGRAPH_TICKS + def.durationTicks + INCIDENT_FADE_TICKS,
+    dir,
+    lockedColor,
+    lockedStyle,
+    seed: Math.floor(rng() * 100000),
+    spawnedCount: 0,
+  };
+  state.incidentCount += 1;
+  state.recentIncidents = [...state.recentIncidents, def.id].slice(-INCIDENT_RECENT_MEMORY);
+  state.tierToast = {
+    score: state.score,
+    label: def.label,
+    ticksLeft: 144,
+  };
+  events.push({ type: 'incident_start', id: def.id, label: def.label });
+
+  // Immediate one-shot setup effects for instant delight
+  if (id === 'meteor_cascade') {
+    const startY = 82;
+    const stepY = (WORLD_HEIGHT - 190) / 13;
+    const col = lockedColor ?? YELLOW_ORB_COL;
+    for (let i = 0; i < 14; i++) {
+      state.stars.push({
+        id: state.nextEntityId++,
+        x: playWidth + 32 + i * 38,
+        y: Math.max(64, Math.min(WORLD_HEIGHT - 84, startY + i * stepY + Math.sin(i * 0.7) * 14)),
+        col: i % 5 === 4 ? RED_ORB_COL : col,
+        phase: rng() * Math.PI * 2,
+        pulled: false,
+      });
+    }
+    state.incidentBonusOrbs += 14;
+  } else if (id === 'triple_ring_arch') {
+    const centerBase = WORLD_HEIGHT * 0.48;
+    const archDir = rng() < 0.5 ? 1 : -1;
+    for (let i = 0; i < 3; i++) {
+      const y = Math.max(118, Math.min(WORLD_HEIGHT - 142, centerBase + archDir * (i - 1) * 74));
+      state.rings.push({
+        id: state.nextEntityId++,
+        x: playWidth + 68 + i * 168,
+        y,
+        baseY: y,
+        rx: 13,
+        ry: i === 2 ? 41 : 38,
+        phase: rng() * Math.PI * 2,
+        isGolden: i === 2,
+        passed: false,
+      });
+    }
+  } else if (id === 'jade_tide') {
+    const ry = 185 + rng() * (WORLD_HEIGHT - 360);
+    for (let i = 0; i < 6; i++) {
+      state.stars.push({
+        id: state.nextEntityId++,
+        x: playWidth + 78 + i * 62,
+        y: ry + Math.sin(i * 0.9) * 18,
+        col: BLUE_ORB_COL,
+        phase: i * 0.5,
+        pulled: false,
+      });
+    }
+    state.incidentBonusOrbs += 6;
+  } else if (id === 'pearl_shrine') {
+    const py = 160 + rng() * (WORLD_HEIGHT - 330);
+    state.pearl = {
+      x: playWidth + 68,
+      y: py,
+      baseY: py,
+      phase: rng() * Math.PI * 2,
+    };
+    const haloCol = lockedColor ?? YELLOW_ORB_COL;
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      state.stars.push({
+        id: state.nextEntityId++,
+        x: playWidth + 68 + Math.cos(ang) * 52,
+        y: Math.max(66, Math.min(WORLD_HEIGHT - 84, py + Math.sin(ang) * 48)),
+        col: haloCol,
+        phase: ang,
+        pulled: false,
+      });
+    }
+    state.incidentBonusOrbs += 6;
+  } else if (id === 'mirror_color_flip') {
+    const targetCol = lockedColor ?? YELLOW_ORB_COL;
+    for (const orb of state.stars) {
+      if (!orb.isWild && !orb.isDecoy && !orb.isCloud) {
+        orb.col = targetCol;
+      }
+    }
+  } else if (id === 'twin_comets') {
+    const speedFactor = Math.min(3.05, getDifficultyParams(state.score, playWidth).speedFactor);
+    state.comet = {
+      id: state.nextEntityId++,
+      x: playWidth + 42,
+      y: 96,
+      vx: -3.15 * (0.94 + speedFactor * 0.08),
+      vy: 0.92,
+      caught: false,
+    };
+    state.extraComet = {
+      id: state.nextEntityId++,
+      x: playWidth + 92,
+      y: WORLD_HEIGHT - 122,
+      vx: -3.15 * (0.94 + speedFactor * 0.08),
+      vy: -0.92,
+      caught: false,
+    };
+  } else if (id === 'calm_eye') {
+    state.nextCloudTicks = Math.max(state.nextCloudTicks, 340);
+    for (let i = 0; i < 6; i++) {
+      state.stars.push({
+        id: state.nextEntityId++,
+        x: playWidth + 80 + i * 56,
+        y: WORLD_HEIGHT * 0.46 + Math.sin(i * 0.8) * 28,
+        col: YELLOW_ORB_COL,
+        phase: i * 0.6,
+        pulled: false,
+      });
+    }
+    state.incidentBonusOrbs += 6;
+  } else if (id === 'cinder_flock' && state.mode === 'classic') {
+    const offsets = [72, 162, 252];
+    const ys = [148, WORLD_HEIGHT - 168, 178];
+    for (let i = 0; i < 3; i++) {
+      pushIncidentCloud(state, playWidth, 'crow', ys[i], offsets[i], rng, i === 1 ? -1 : 1);
+    }
+  } else if (id === 'eclipse_warning' && state.mode === 'classic') {
+    const unlocked = getUnlockedMythicalEnemies(state.score);
+    const highest = unlocked.length > 0 ? unlocked[unlocked.length - 1] : 'thunder';
+    pushIncidentCloud(state, playWidth, highest, WORLD_HEIGHT * 0.46, 94, rng);
+  } else if (id === 'koi_fountain' && state.mode === 'classic') {
+    pushIncidentCloud(state, playWidth, 'carp', WORLD_HEIGHT - 128, 78, rng, -1);
+    pushIncidentCloud(state, playWidth, 'carp', WORLD_HEIGHT - 138, 224, rng, -1);
+    for (let i = 0; i < 6; i++) {
+      state.stars.push({
+        id: state.nextEntityId++,
+        x: playWidth + 135 + i * 42,
+        y: 128 + Math.abs(i - 2.5) * 18,
+        col: BLUE_ORB_COL,
+        phase: i * 0.4,
+        pulled: false,
+      });
+    }
+    state.incidentBonusOrbs += 6;
+  } else if (id === 'mirror_crane_duel' && state.mode === 'classic') {
+    pushIncidentCloud(state, playWidth, 'crane', state.y, 92, rng);
+  }
+}
+
 export function stepSimulation(
   state: SimState,
   hold: boolean,
@@ -561,6 +948,9 @@ export function stepSimulation(
   if (state.safeTicks > 0) state.safeTicks -= 1;
   if (state.magnetTicks > 0) state.magnetTicks -= 1;
   if (state.slowMoTicks > 0) state.slowMoTicks -= 1;
+  if (state.ascentTicks > 0) state.ascentTicks -= 1;
+  if (state.tailBurstCooldownTicks > 0) state.tailBurstCooldownTicks -= 1;
+  if (state.waveShimmerTicks > 0) state.waveShimmerTicks -= 1;
   if (state.taskToast) {
     state.taskToast.ticksLeft -= 1;
     if (state.taskToast.ticksLeft <= 0) state.taskToast = null;
@@ -575,15 +965,27 @@ export function stepSimulation(
 
   const difficulty = getDifficultyParams(state.score, playWidth);
   const mods = getEffectiveModifiers(state);
-  const speedFactor = difficulty.speedFactor * mods.speedMul;
+  const effectiveScoreMul = mods.scoreMul * (state.ascentTicks > 0 ? 2 : 1);
+  const waveLevel = Math.min(8, Math.max(1, state.waveNumber));
+  const waveTuning = getClassicWaveTuning(state.score);
+  const inActiveClassicWave = state.mode === 'classic' && state.wavePhase === 'active';
+  const inActiveZenFlurry = state.mode === 'zen' && state.wavePhase === 'active';
+  const inBreather = state.wavePhase === 'breather';
+  const waveSpeedBoost = inActiveClassicWave ? waveTuning.speedBoost : 1;
+  const inc = state.activeIncident;
+  const incEnv = getIncidentEnvelope(inc);
+  const incSpeedBoost = inc?.id === 'tailwind_rush' ? 1 + 0.18 * incEnv : 1;
+  const speedFactor = Math.min(3.3, difficulty.speedFactor * mods.speedMul * waveSpeedBoost * incSpeedBoost);
   const { handlingMul } = difficulty;
 
   // Smooth buoyant flight physics inspired by the original feel, slightly crisper on touch
   // and gently scaled with speedFactor so high-score dodging remains responsive
-  const accel = (hold ? -0.155 : 0.118) * handlingMul;
+  const lowGravMul = inc?.id === 'low_gravity' ? 1 - 0.35 * incEnv : 1;
+  const windPush = inc?.id === 'crosswind_gust' ? (inc.dir ?? 1) * 0.036 * incEnv : 0;
+  const accel = (hold ? -0.155 : 0.118 * lowGravMul) * handlingMul + windPush;
   state.vy = Math.max(-3.35 * handlingMul, Math.min(3.2 * handlingMul, state.vy + accel));
   // Subtle damping near release makes hovering feel silkier
-  if (!hold && state.vy < 0) state.vy *= 0.985;
+  if (!hold && state.vy < 0) state.vy *= inc?.id === 'low_gravity' ? 0.992 : 0.985;
   state.y += state.vy;
 
   if (state.y < DRAGON_MIN_Y) {
@@ -617,6 +1019,10 @@ export function stepSimulation(
     if (activeId === 'featherlight' && rng() < 0.44) {
       isCloud = true;
       col = BLUE_ORB_COL;
+    } else if (inc?.id === 'sakura_squall') {
+      col = RED_ORB_COL;
+    } else if (inc?.id === 'mirror_color_flip' && inc.lockedColor) {
+      col = inc.lockedColor;
     } else if (
       (activeId === 'quick_bite' || activeId === 'golden_calm' || activeId === 'golden_only') &&
       rng() < 0.42
@@ -626,21 +1032,66 @@ export function stepSimulation(
       col = BLUE_ORB_COL;
     } else if (activeId === 'heavy_scales' && rng() < 0.42) {
       col = RED_ORB_COL;
-    } else if (state.combo.length === 2 && rng() < 0.42) {
-      col = state.combo[0]; // Gentle nudge toward satisfying harmony trios
+    } else if (
+      state.combo.length >= 2 &&
+      state.combo.length < COMBO_LENGTH &&
+      rng() < (state.combo.length >= COMBO_LENGTH - 1 ? 0.48 : 0.4)
+    ) {
+      col = state.combo[0]; // Gentle nudge toward completing a 5-orb matching streak
     } else {
       col = pickOrbColor(rng);
     }
 
+    let isWild = false;
+    if (
+      inc?.id === 'sunshower_prism' &&
+      inc.phase === 'active' &&
+      inc.spawnedCount < 2 &&
+      inc.elapsedTicks >= (inc.spawnedCount === 0 ? 110 : 290)
+    ) {
+      isWild = true;
+      inc.spawnedCount += 1;
+    } else if (
+      !isCloud &&
+      state.tick >= 1080 &&
+      activeId !== 'golden_only' &&
+      activeId !== 'pure_flight' &&
+      rng() < (state.combo.length === COMBO_LENGTH - 1 ? 0.07 : 0.04)
+    ) {
+      isWild = true;
+    }
+
+    const orbY = 62 + rng() * (WORLD_HEIGHT - 144);
     state.stars.push({
       id: state.nextEntityId++,
       x: playWidth + 28,
-      y: 62 + rng() * (WORLD_HEIGHT - 144),
+      y: orbY,
       col,
       phase: rng() * Math.PI * 2,
       pulled: false,
       isCloud: isCloud || undefined,
+      isWild: isWild || undefined,
     });
+
+    // Firefly Mirage spawns harmless soft translucent echo decoys beside real orbs (max 2 active)
+    if (
+      inc?.id === 'firefly_mirage' &&
+      inc.phase === 'active' &&
+      !isWild &&
+      state.stars.filter((s) => s.isDecoy).length < 2 &&
+      rng() < 0.35
+    ) {
+      const offsetY = orbY < WORLD_HEIGHT * 0.5 ? 54 : -54;
+      state.stars.push({
+        id: state.nextEntityId++,
+        x: playWidth + 46,
+        y: Math.max(70, Math.min(WORLD_HEIGHT - 92, orbY + offsetY)),
+        col,
+        phase: rng() * Math.PI * 2,
+        pulled: false,
+        isDecoy: true,
+      });
+    }
   }
 
   // Spawn bonus Golden Festival Lantern
@@ -654,7 +1105,7 @@ export function stepSimulation(
       phase: rng() * Math.PI * 2,
       col: pickOrbColor(rng),
     };
-    state.nextLanternTicks = 640 + Math.floor(rng() * 320);
+    state.nextLanternTicks = 1200 + Math.floor(rng() * 480);
   }
 
   // Spawn luminous Sky Pearl (Magnet + Heal) with score-scaled recovery cooldown
@@ -672,90 +1123,233 @@ export function stepSimulation(
     }
   }
 
+  // Spawn Jade Cloud Rings & every 3rd-in-streak Golden Gate (both Classic & Zen; flurries in Zen)
+  const maxRings = inActiveZenFlurry ? 3 : 1;
+  if (--state.nextRingTicks <= 0 && state.rings.length < maxRings) {
+    const isGolden = state.ringStreak >= 2;
+    let ringY = inActiveZenFlurry
+      ? WORLD_HEIGHT * 0.48 + Math.sin(state.tick * 0.032) * 145
+      : 128 + rng() * (WORLD_HEIGHT - 270);
+    ringY = Math.max(118, Math.min(WORLD_HEIGHT - 142, ringY));
+    // Keep ring center politely clear of nearby Oni masks for fair sightlines
+    for (const c of state.clouds) {
+      if (c.x > playWidth - 120 && Math.abs(c.baseY - ringY) < 76) {
+        ringY = ringY < WORLD_HEIGHT * 0.5 ? Math.min(WORLD_HEIGHT - 148, c.baseY + 110) : Math.max(122, c.baseY - 110);
+      }
+    }
+    state.rings.push({
+      id: state.nextEntityId++,
+      x: playWidth + 48,
+      y: ringY,
+      baseY: ringY,
+      rx: 13,
+      ry: isGolden ? 41 : 38,
+      phase: rng() * Math.PI * 2,
+      isGolden,
+      passed: false,
+    });
+    state.nextRingTicks = inActiveZenFlurry
+      ? Math.max(144, 180 - (waveLevel - 1) * 6)
+      : 840 + Math.floor(rng() * 360);
+  }
+
+  // Spawn rare diagonal Shooting Star / Comet (both Classic & Zen)
+  if (--state.nextCometTicks <= 0 && !state.comet) {
+    state.comet = {
+      id: state.nextEntityId++,
+      x: playWidth + 42,
+      y: 78 + rng() * 140,
+      vx: -3.2 * (0.94 + speedFactor * 0.1),
+      vy: 0.92 + rng() * 0.55,
+      caught: false,
+    };
+    state.nextCometTicks = 1680 + Math.floor(rng() * 720);
+  }
+
   // Spawn Oni masks & formations (Classic mode only; Zen mode keeps skies serene)
   if (state.mode === 'classic' && --state.nextCloudTicks <= 0) {
-    const clampOniY = (y: number) => Math.max(88, Math.min(WORLD_HEIGHT - 112, y));
-    const pushOni = (baseY: number, xOffset: number, forcedKind?: CloudKind) => {
-      let kind: CloudKind = forcedKind ?? 'mist';
-      if (!forcedKind) {
-        if (difficulty.galeChance > 0 && rng() < difficulty.galeChance) {
-          kind = 'gale';
-        } else if (difficulty.thunderChance > 0 && rng() < difficulty.thunderChance) {
-          kind = 'thunder';
-        }
-      }
-      const speedMul =
-        kind === 'gale'
-          ? difficulty.galeSpeedMul
-          : kind === 'thunder'
-          ? 1.05 + Math.min(difficulty.milestoneLevel, 9) * 0.018
-          : 1;
-      const scale = kind === 'gale' ? 0.88 : kind === 'thunder' ? 1.04 : 0.92 + rng() * 0.22;
-      const spawnOffset = kind === 'gale' ? Math.max(145, xOffset) : Math.max(58, xOffset);
-      const y = clampOniY(baseY);
-      state.clouds.push({
-        id: state.nextEntityId++,
-        x: playWidth + spawnOffset,
-        y,
-        baseY: y,
-        kind,
-        phase: rng() * Math.PI * 2,
-        speedMul,
-        scale,
-        warned: kind !== 'gale',
-        sweepFreq: kind === 'thunder' ? difficulty.enragedSweepFreq : undefined,
-        sweepAmp: kind === 'thunder' ? difficulty.thunderBobAmp : undefined,
-        aimLocked: false,
-        style: ONI_STYLE_IDS[Math.floor(rng() * ONI_STYLE_IDS.length) % ONI_STYLE_IDS.length],
-      });
-    };
-
-    const formRoll = rng();
-    const waveEnd = difficulty.waveChance;
-    const gateEnd = waveEnd + difficulty.gateChance;
-    const pairEnd = gateEnd + difficulty.pairChance;
-    let extraDelay = 0;
-
-    if (formRoll < waveEnd) {
-      // 3-Oni diagonal wave (ascending or descending) forcing continuous curved weaving
-      const dir = rng() < 0.5 ? 1 : -1;
-      const startY = dir > 0 ? 128 + rng() * 68 : WORLD_HEIGHT - 160 - rng() * 64;
-      const stepY = dir * 108;
-      for (let w = 0; w < 3; w++) {
-        const rank: CloudKind = w === 1 && difficulty.thunderChance > 0 ? 'thunder' : 'mist';
-        pushOni(startY + w * stepY, 58 + w * 74, rank);
-      }
-      extraDelay = 28;
-    } else if (formRoll < gateEnd) {
-      // High-low vertical gate with guaranteed navigable escape gap >= minGateGap
-      const gapCenter = 165 + rng() * (WORLD_HEIGHT - 340);
-      const halfSpan = difficulty.minGateGap * 0.5 + 34;
-      const topY = clampOniY(gapCenter - halfSpan);
-      const bottomY = clampOniY(gapCenter + halfSpan);
-      // Guard against edge clamping collapsing the gap
-      if (bottomY - topY >= difficulty.minGateGap + 42) {
-        pushOni(topY, 62, 'mist');
-        pushOni(bottomY, 62, rng() < 0.45 ? 'thunder' : 'mist');
-      } else {
-        pushOni(gapCenter, 62);
-      }
-      extraDelay = 22;
-    } else if (formRoll < pairEnd) {
-      // Staggered pair forcing two distinct vertical adjustments in quick succession
-      const firstY = computeFairCloudY(state.clouds, playWidth, rng);
-      const secondY = firstY < WORLD_HEIGHT * 0.5 ? firstY + 150 : firstY - 150;
-      pushOni(firstY, 58);
-      pushOni(secondY, 138, difficulty.galeChance > 0 && rng() < 0.35 ? 'gale' : undefined);
-      extraDelay = 16;
-    } else {
-      const baseY = computeFairCloudY(state.clouds, playWidth, rng);
-      pushOni(baseY, 58);
+    // Enforce strict on-screen active dragon cap in BOTH normal play and 100-pt survival waves
+    let activeOnScreen = 0;
+    for (let cIdx = 0; cIdx < state.clouds.length; cIdx++) {
+      if (state.clouds[cIdx].x > -40) activeOnScreen += 1;
     }
+    const remainingSlots = difficulty.maxActiveDragons - activeOnScreen;
+    if (remainingSlots <= 0) {
+      state.nextCloudTicks = 24;
+    } else {
+      const effGaleChance = inActiveClassicWave
+        ? Math.min(waveTuning.galeCap, difficulty.galeChance + waveTuning.galeBonus)
+        : difficulty.galeChance;
+      const effThunderChance = inActiveClassicWave
+        ? Math.min(waveTuning.thunderCap, difficulty.thunderChance + waveTuning.thunderBonus)
+        : difficulty.thunderChance;
 
-    state.nextCloudTicks = Math.max(
-      difficulty.cloudMinDelay,
-      Math.round(difficulty.cloudBaseDelay + extraDelay + (rng() * 24 - 12))
-    );
+      const unlockedOniStyles = getUnlockedOniStyles(state.score);
+      const unlockedMythicals = getUnlockedMythicalEnemies(state.score);
+      const clampOniY = (y: number) => Math.max(88, Math.min(WORLD_HEIGHT - 112, y));
+      const pushOni = (baseY: number, xOffset: number, forcedKind?: CloudKind) => {
+        let kind: CloudKind = forcedKind ?? 'mist';
+        if (!forcedKind) {
+          if (unlockedMythicals.length > 0) {
+            const hasKirin = state.clouds.some((c) => c.kind === 'kirin');
+            const pool = hasKirin
+              ? unlockedMythicals.filter((m) => m !== 'kirin')
+              : unlockedMythicals;
+            const mythicChance = Math.min(0.48, 0.3 + unlockedMythicals.length * 0.036);
+            if (pool.length > 0 && rng() < mythicChance) {
+              kind = pool[Math.floor(rng() * pool.length) % pool.length];
+            }
+          }
+          if (kind === 'mist') {
+            if (effGaleChance > 0 && rng() < effGaleChance) {
+              kind = 'gale';
+            } else if (effThunderChance > 0 && rng() < effThunderChance) {
+              kind = 'thunder';
+            }
+          }
+        }
+        const isMythic =
+          kind === 'crow' ||
+          kind === 'moth' ||
+          kind === 'carp' ||
+          kind === 'crane' ||
+          kind === 'kirin';
+        let speedMul = 1;
+        if (kind === 'gale') speedMul = difficulty.galeSpeedMul;
+        else if (kind === 'thunder') speedMul = 1.05 + Math.min(difficulty.milestoneLevel, 9) * 0.018;
+        else if (kind === 'crow') speedMul = 1.22;
+        else if (kind === 'moth') speedMul = 0.94;
+        else if (kind === 'carp') speedMul = 1.14;
+        else if (kind === 'crane') speedMul = 1.18;
+        else if (kind === 'kirin') speedMul = 1.16;
+
+        const scale =
+          kind === 'gale'
+            ? 0.88
+            : kind === 'thunder'
+            ? 1.04
+            : kind === 'crow'
+            ? 1
+            : kind === 'moth'
+            ? 1.02
+            : kind === 'carp'
+            ? 1.04
+            : kind === 'crane'
+            ? 1.04
+            : kind === 'kirin'
+            ? 1.06
+            : 0.92 + rng() * 0.22;
+
+        const spawnOffset =
+          kind === 'gale'
+            ? Math.max(145, xOffset)
+            : isMythic
+            ? Math.max(72, xOffset)
+            : Math.max(58, xOffset);
+        const spawnX = playWidth + spawnOffset;
+
+        let dir: 1 | -1 | undefined;
+        let y = clampOniY(baseY);
+        if (kind === 'crow') {
+          dir = y < WORLD_HEIGHT * 0.48 ? 1 : -1;
+        } else if (kind === 'carp') {
+          // Enter low/high opposite leap direction so the parabolic sky leap sweeps across open sky
+          dir = rng() < 0.5 ? -1 : 1;
+          y = dir === -1 ? WORLD_HEIGHT - 122 - rng() * 34 : 106 + rng() * 34;
+        } else if (kind === 'kirin') {
+          // Stride hops upward from baseY, so keep baseY in the lower-mid band
+          y = Math.max(168, Math.min(WORLD_HEIGHT - 102, y));
+        }
+
+        state.clouds.push({
+          id: state.nextEntityId++,
+          x: spawnX,
+          y,
+          baseY: y,
+          kind,
+          phase: rng() * Math.PI * 2,
+          speedMul,
+          scale,
+          warned: kind !== 'gale' && kind !== 'crane',
+          sweepFreq: kind === 'thunder' ? difficulty.enragedSweepFreq : undefined,
+          sweepAmp: kind === 'thunder' ? difficulty.thunderBobAmp : undefined,
+          aimLocked: false,
+          style:
+            inc?.id === 'tribe_parade' && inc.lockedStyle
+              ? inc.lockedStyle
+              : unlockedOniStyles[Math.floor(rng() * unlockedOniStyles.length) % unlockedOniStyles.length],
+          dir,
+          hoverTicks: kind === 'crane' ? 0 : undefined,
+          darted: kind === 'crane' ? false : undefined,
+          spawnX,
+          age: 0,
+        });
+      };
+
+      const formRoll = rng();
+      const waveEnd = inActiveClassicWave
+        ? Math.min(waveTuning.waveCap, difficulty.waveChance + 0.11)
+        : difficulty.waveChance;
+      const gateEnd = waveEnd + (inActiveClassicWave ? Math.min(0.38, difficulty.gateChance + 0.13) : difficulty.gateChance);
+      const pairEnd = gateEnd + (inActiveClassicWave ? Math.min(0.38, difficulty.pairChance + 0.1) : difficulty.pairChance);
+      const waveStaggerX = inActiveClassicWave
+        ? waveTuning.waveStaggerX
+        : state.score >= 1000
+        ? 84
+        : 96;
+      const effMinGateGap = inActiveClassicWave
+        ? Math.max(112, difficulty.minGateGap - waveTuning.gateGapTighten)
+        : difficulty.minGateGap;
+      let extraDelay = 0;
+
+      if (formRoll < waveEnd && remainingSlots >= 3) {
+        // 3-Oni diagonal wave with horizontal stagger so player always has weaving space
+        const dir = rng() < 0.5 ? 1 : -1;
+        const startY = dir > 0 ? 128 + rng() * 68 : WORLD_HEIGHT - 160 - rng() * 64;
+        const stepY = dir * 108;
+        for (let w = 0; w < 3; w++) {
+          const rank: CloudKind = w === 1 && effThunderChance > 0 ? 'thunder' : 'mist';
+          pushOni(startY + w * stepY, 58 + w * waveStaggerX, rank);
+        }
+        extraDelay = 34;
+      } else if (formRoll < gateEnd && remainingSlots >= 2) {
+        // High-low vertical gate with guaranteed navigable escape gap >= effMinGateGap (floor 112px)
+        const gapCenter = 165 + rng() * (WORLD_HEIGHT - 340);
+        const halfSpan = effMinGateGap * 0.5 + 34;
+        const topY = clampOniY(gapCenter - halfSpan);
+        const bottomY = clampOniY(gapCenter + halfSpan);
+        // Guard against edge clamping collapsing the gap
+        if (bottomY - topY >= effMinGateGap + 42) {
+          pushOni(topY, 62, 'mist');
+          pushOni(bottomY, 62, rng() < 0.45 ? 'thunder' : 'mist');
+        } else {
+          pushOni(gapCenter, 62);
+        }
+        extraDelay = 26;
+      } else if (formRoll < pairEnd && remainingSlots >= 2) {
+        // Staggered pair forcing two distinct vertical adjustments in quick succession
+        const firstY = computeFairCloudY(state.clouds, playWidth, rng);
+        const secondY = firstY < WORLD_HEIGHT * 0.5 ? firstY + 150 : firstY - 150;
+        pushOni(firstY, 58);
+        pushOni(secondY, 152, effGaleChance > 0 && rng() < 0.35 ? 'gale' : undefined);
+        extraDelay = 20;
+      } else {
+        const baseY = computeFairCloudY(state.clouds, playWidth, rng);
+        pushOni(baseY, 58);
+      }
+
+      const baseDelay = Math.max(
+        difficulty.cloudMinDelay,
+        Math.round(difficulty.cloudBaseDelay + extraDelay + (rng() * 24 - 12))
+      );
+      if (inActiveClassicWave) {
+        state.nextCloudTicks = Math.max(waveTuning.minDelay, Math.round(baseDelay * waveTuning.delayMul));
+      } else if (inBreather) {
+        state.nextCloudTicks = Math.round(baseDelay * 1.45);
+      } else {
+        state.nextCloudTicks = baseDelay;
+      }
+    }
   }
 
   // Update Pearl pickup
@@ -770,7 +1364,7 @@ export function stepSimulation(
       if (healed) {
         state.lives = Math.min(MAX_LIVES, state.lives + 1);
       } else {
-        bonus = addScoreWithMul(state, 5, mods.scoreMul);
+        bonus = addScoreWithMul(state, 5, effectiveScoreMul);
       }
       events.push({
         type: 'pearl',
@@ -791,7 +1385,7 @@ export function stepSimulation(
     state.lantern.y =
       state.lantern.baseY + Math.sin(state.tick * 0.032 + state.lantern.phase) * 18;
     if (Math.hypot(state.lantern.x - dragonX, state.lantern.y - state.y) < 35) {
-      const bonus = addScoreWithMul(state, 3, mods.scoreMul);
+      const bonus = addScoreWithMul(state, 3, effectiveScoreMul);
       state.lanternsCollected += 1;
       events.push({
         type: 'lantern',
@@ -806,19 +1400,135 @@ export function stepSimulation(
     }
   }
 
+  // Update Jade Cloud Rings & Golden Gates
+  let ringWrite = 0;
+  for (let i = 0; i < state.rings.length; i++) {
+    const ring = state.rings[i];
+    const prevX = ring.x;
+    ring.x -= 2.05 * speedFactor;
+    ring.y = ring.baseY;
+
+    if (!ring.passed && prevX >= dragonX && ring.x < dragonX) {
+      if (Math.abs(state.y - ring.y) <= ring.ry - 3) {
+        ring.passed = true;
+        state.ringsPassed += 1;
+        const isGolden = ring.isGolden;
+        if (isGolden) {
+          state.goldenGatesPassed += 1;
+          state.ringStreak = 0;
+        } else {
+          state.ringStreak += 1;
+        }
+        const rawBonus = isGolden ? 8 : 4;
+        const bonusOrbs = isGolden ? 2 : 0;
+        const bonus = addScoreWithMul(state, rawBonus, effectiveScoreMul);
+        if (bonusOrbs > 0) state.bonusOrbsEarned += bonusOrbs;
+        events.push({
+          type: 'ring_pass',
+          x: dragonX + 12,
+          y: ring.y,
+          bonus,
+          isGolden,
+          streak: isGolden ? 3 : state.ringStreak,
+          bonusOrbs,
+        });
+        addAscentCharge(state, isGolden ? 2 : 1, dragonX, events);
+      } else {
+        // Missed a ring — gently reset streak with no penalty
+        state.ringStreak = 0;
+      }
+    }
+
+    if (ring.x > -46) {
+      state.rings[ringWrite++] = ring;
+    }
+  }
+  state.rings.length = ringWrite;
+
+  // Update Shooting Star / Comet
+  if (state.comet) {
+    const cm = state.comet;
+    cm.x += cm.vx;
+    cm.y += cm.vy;
+    if (!cm.caught && Math.hypot(cm.x - dragonX, cm.y - state.y) <= 38) {
+      cm.caught = true;
+      state.cometsCaught += 1;
+      const bonus = addScoreWithMul(state, 4, effectiveScoreMul);
+      const bonusOrbs = 3;
+      state.bonusOrbsEarned += bonusOrbs;
+      events.push({
+        type: 'comet_catch',
+        x: cm.x,
+        y: cm.y,
+        bonus,
+        bonusOrbs,
+      });
+      addAscentCharge(state, 1, dragonX, events);
+      state.comet = null;
+    } else if (cm.x < -80 || cm.y > WORLD_HEIGHT + 60) {
+      state.comet = null;
+    }
+  }
+
+  // Update optional secondary comet from Golden Twin Comets incident
+  if (state.extraComet) {
+    const cm = state.extraComet;
+    cm.x += cm.vx;
+    cm.y += cm.vy;
+    if (!cm.caught && Math.hypot(cm.x - dragonX, cm.y - state.y) <= 38) {
+      cm.caught = true;
+      state.cometsCaught += 1;
+      const bonus = addScoreWithMul(state, 4, effectiveScoreMul);
+      const bonusOrbs = 3;
+      state.bonusOrbsEarned += bonusOrbs;
+      events.push({
+        type: 'comet_catch',
+        x: cm.x,
+        y: cm.y,
+        bonus,
+        bonusOrbs,
+      });
+      addAscentCharge(state, 1, dragonX, events);
+      state.extraComet = null;
+    } else if (cm.x < -80 || cm.y < -60 || cm.y > WORLD_HEIGHT + 60) {
+      state.extraComet = null;
+    }
+  }
+
+  // Update bonus collectible lanterns spawned during Paper Lantern Release
+  if (state.extraLanterns.length > 0) {
+    let lWrite = 0;
+    for (let i = 0; i < state.extraLanterns.length; i++) {
+      const ln = state.extraLanterns[i];
+      ln.x -= 1.85 * speedFactor;
+      ln.y = ln.baseY + Math.sin(state.tick * 0.036 + ln.phase) * 14;
+      if (Math.hypot(ln.x - dragonX, ln.y - state.y) < 34) {
+        const bonus = addScoreWithMul(state, 3, effectiveScoreMul);
+        state.lanternsCollected += 1;
+        events.push({ type: 'lantern', x: ln.x, y: ln.y, col: ln.col, bonus });
+        addAscentCharge(state, 1, dragonX, events);
+        continue;
+      }
+      if (ln.x > -48) {
+        state.extraLanterns[lWrite++] = ln;
+      }
+    }
+    state.extraLanterns.length = lWrite;
+  }
+
   // Update optional perk expiry countdown & time-based perk progress
   if (state.activeTask) {
     const task = state.activeTask;
     if (task.id === 'cold_streak' || task.id === 'pure_flight') {
       task.progress += 1;
       if (task.progress >= task.target) {
-        completeActiveTask(state, events, mods.scoreMul);
+        completeActiveTask(state, events, effectiveScoreMul);
       }
     } else if (task.id === 'high_flyer') {
       if (state.y < WORLD_HEIGHT * 0.5) {
         task.progress += 1;
         if (task.progress >= task.target) {
-          completeActiveTask(state, events, mods.scoreMul);
+          completeActiveTask(state, events, effectiveScoreMul);
         }
       }
     }
@@ -834,8 +1544,11 @@ export function stepSimulation(
   }
 
   // Update Spirit Orbs in-place (identical canonical magnet range on all screens)
-  const magnetOn = state.magnetTicks > 0 || mods.magnetActive;
-  const magnetRange = 230;
+  const magnetOn = state.magnetTicks > 0 || mods.magnetActive || state.ascentTicks > 0;
+  const pullActive = magnetOn;
+  const magnetRange = magnetOn ? 230 : 185;
+  const pullRateX = magnetOn ? 0.075 : 0.048;
+  const pullRateY = magnetOn ? 0.095 : 0.056;
   const orbPickupRadius = mods.dragonScale > 1 ? 33.5 : 30;
   const orbPickupRadiusSq = orbPickupRadius * orbPickupRadius;
   let starWrite = 0;
@@ -844,52 +1557,131 @@ export function stepSimulation(
     orb.x -= 2.1 * speedFactor;
     orb.pulled = false;
 
-    if (magnetOn && orb.x < dragonX + magnetRange && orb.x > dragonX - 50) {
+    if (pullActive && !orb.isDecoy && orb.x < dragonX + magnetRange && orb.x > dragonX - 50) {
       // Avoid pulling forbidden orbs straight into the player during Pure Flight
       const isForbidden =
         state.activeTask?.id === 'pure_flight' &&
         !orb.isCloud &&
+        !orb.isWild &&
         orb.col === state.activeTask.forbiddenCol;
       if (!isForbidden) {
         orb.pulled = true;
-        orb.x += (dragonX - orb.x) * 0.075;
-        orb.y += (state.y - orb.y) * 0.095;
+        orb.x += (dragonX - orb.x) * pullRateX;
+        orb.y += (state.y - orb.y) * pullRateY;
       }
     }
 
     const dxOrb = orb.x - dragonX;
     const dyOrb = orb.y - state.y;
     if (dxOrb * dxOrb + dyOrb * dyOrb < orbPickupRadiusSq) {
-      const gainedPts = addScoreWithMul(state, mods.orbValueMul, mods.scoreMul);
-      state.gotForTail += 1;
+      if (orb.isDecoy) {
+        // Harmless Firefly Mirage decoy dissolves silently on touch
+        continue;
+      }
+      const incExtraRaw =
+        inc?.id === 'tailwind_rush' || inc?.id === 'eclipse_warning' || inc?.id === 'firefly_mirage'
+          ? 1
+          : 0;
+      const waveOrbMul = state.wavePhase === 'active' ? 2 : 1;
+      const gainedPts = addScoreWithMul(state, mods.orbValueMul * waveOrbMul + incExtraRaw, effectiveScoreMul);
+      if (incExtraRaw > 0) state.incidentBonusScore += incExtraRaw;
       state.totalStars += 1;
 
+      const resolvedCol: OrbColor =
+        orb.isWild && state.combo.length > 0 ? state.combo[0] : orb.col;
+
       if (!orb.isCloud) {
-        const matchesPrev = state.combo.length > 0 && state.combo[0] === orb.col;
-        state.combo = matchesPrev ? [...state.combo, orb.col] : [orb.col];
+        const matchesPrev =
+          state.combo.length > 0 && (orb.isWild || state.combo[0] === resolvedCol);
+        state.combo = matchesPrev ? [...state.combo, resolvedCol] : [resolvedCol];
+        state.gotForTail = state.combo.length;
       }
 
       events.push({
         type: 'star',
         x: orb.x,
         y: orb.y,
-        col: orb.isCloud ? '#eef6ff' : orb.col,
+        col: orb.isWild ? '#fff3d6' : orb.isCloud ? '#eef6ff' : orb.col,
         comboStep: state.combo.length,
         pitchIndex: (state.totalStars - 1) % 5,
         points: gainedPts,
         isCloud: orb.isCloud,
+        isWild: orb.isWild,
       });
 
       if (!orb.isCloud && state.combo.length >= COMBO_LENGTH) {
-        const bonus = addScoreWithMul(state, 5, mods.scoreMul);
+        const bonus = addScoreWithMul(state, 5, effectiveScoreMul);
         state.comboCount += 1;
         state.combo = [];
+        state.gotForTail = 0;
         events.push({
           type: 'combo',
           x: dragonX,
           y: state.y,
-          col: orb.col,
+          col: resolvedCol,
           bonus,
+        });
+        state.tailSegments.push(resolvedCol);
+        if (state.tailSegments.length > state.peakTail) {
+          state.peakTail = state.tailSegments.length;
+        }
+        events.push({
+          type: 'tail_grow',
+          x: dragonX - 24,
+          y: state.y,
+          col: resolvedCol,
+          tailLength: state.tailSegments.length,
+        });
+        addAscentCharge(state, 2, dragonX, events);
+      }
+
+      // Tail Lantern Burst: sweeping fast through an orb when tail has 4+ segments
+      if (
+        state.tailSegments.length >= TAIL_BURST_MIN_TAIL &&
+        state.tailBurstCooldownTicks <= 0 &&
+        Math.abs(state.vy) >= TAIL_BURST_SPEED_THRESHOLD
+      ) {
+        let nearbyOrbs = 0;
+        for (let k = 0; k < state.stars.length; k++) {
+          if (k === i) continue;
+          const other = state.stars[k];
+          if (Math.hypot(other.x - dragonX, other.y - state.y) <= 140) {
+            nearbyOrbs += 1;
+          }
+        }
+        const rawBurst = Math.min(8, 4 + nearbyOrbs * 2);
+        const burstBonus = addScoreWithMul(state, rawBurst, effectiveScoreMul);
+        state.tailBurstCooldownTicks = TAIL_BURST_COOLDOWN_TICKS;
+        state.tailBursts += 1;
+
+        let clearedOniX: number | undefined;
+        let clearedOniY: number | undefined;
+        if (state.mode === 'classic' && state.clouds.length > 0) {
+          let closestIdx = -1;
+          let closestDist = 155;
+          for (let cIdx = 0; cIdx < state.clouds.length; cIdx++) {
+            const c = state.clouds[cIdx];
+            const d = Math.hypot(c.x - dragonX, c.y - state.y);
+            if (d <= closestDist) {
+              closestDist = d;
+              closestIdx = cIdx;
+            }
+          }
+          if (closestIdx >= 0) {
+            const cleared = state.clouds[closestIdx];
+            clearedOniX = cleared.x;
+            clearedOniY = cleared.y;
+            state.clouds.splice(closestIdx, 1);
+          }
+        }
+
+        events.push({
+          type: 'tail_burst',
+          x: dragonX,
+          y: state.y,
+          bonus: burstBonus,
+          clearedOniX,
+          clearedOniY,
         });
       }
 
@@ -949,24 +1741,10 @@ export function stepSimulation(
         }
 
         if (state.activeTask && state.activeTask.progress >= state.activeTask.target) {
-          completeActiveTask(state, events, mods.scoreMul);
+          completeActiveTask(state, events, effectiveScoreMul);
         }
       }
 
-      if (state.gotForTail >= STARS_PER_TAIL_SEGMENT) {
-        state.gotForTail = 0;
-        state.tailSegments.push(orb.col);
-        if (state.tailSegments.length > state.peakTail) {
-          state.peakTail = state.tailSegments.length;
-        }
-        events.push({
-          type: 'tail_grow',
-          x: dragonX - 24,
-          y: state.y,
-          col: orb.isCloud ? '#eef6ff' : orb.col,
-          tailLength: state.tailSegments.length,
-        });
-      }
       continue;
     }
 
@@ -985,31 +1763,101 @@ export function stepSimulation(
   let cloudWrite = 0;
   for (let i = 0; i < state.clouds.length; i++) {
     const cloud = state.clouds[i];
-    cloud.x -= 1.6 * speedFactor * cloud.speedMul;
+    const age = (cloud.age ?? 0) + 1;
+    cloud.age = age;
+    const spawnX = cloud.spawnX ?? playWidth + 58;
 
-    if (cloud.kind === 'gale' && !cloud.warned && cloud.x <= playWidth + 95) {
-      // Gently lock onto dragon's altitude right before emitting warning horn (never homes mid-dash)
-      if (!cloud.aimLocked && difficulty.swiftAimFactor > 0) {
-        const aimed = cloud.baseY + (state.y - cloud.baseY) * difficulty.swiftAimFactor;
-        cloud.baseY = Math.max(92, Math.min(WORLD_HEIGHT - 116, aimed));
-        cloud.aimLocked = true;
+    if (cloud.kind === 'crane') {
+      if (!cloud.darted) {
+        if ((cloud.hoverTicks ?? 0) > 0) {
+          // Hover & crimson eye-flare telegraph: pause horizontal motion, altitude already locked
+          cloud.hoverTicks = Math.max(0, (cloud.hoverTicks ?? 0) - 1);
+          cloud.y = cloud.baseY + Math.sin(age * 0.26 + cloud.phase) * 3.5;
+          if (cloud.hoverTicks === 0) {
+            cloud.darted = true;
+          }
+        } else {
+          cloud.x -= 1.6 * speedFactor * cloud.speedMul;
+          cloud.y = cloud.baseY + Math.sin(age * 0.055 + cloud.phase) * 10;
+          if (!cloud.warned && cloud.x <= playWidth * 0.72) {
+            // Lock altitude once right as hover begins — zero homing during hover or dart
+            const lockedY = cloud.baseY + (state.y - cloud.baseY) * 0.65;
+            cloud.baseY = Math.max(82, Math.min(WORLD_HEIGHT - 102, lockedY));
+            cloud.aimLocked = true;
+            cloud.warned = true;
+            cloud.hoverTicks = 34;
+            events.push({ type: 'cloud_warn', y: cloud.baseY, style: cloud.style });
+          }
+        }
+      } else {
+        // Straight locked-altitude dart across the sky
+        cloud.x -= 3.45 * speedFactor;
+        cloud.y = cloud.baseY;
       }
-      cloud.warned = true;
-      events.push({ type: 'cloud_warn', y: cloud.baseY, style: cloud.style });
-    }
-
-    if (cloud.kind === 'thunder') {
-      const freq = cloud.sweepFreq ?? 0.036;
-      const amp = cloud.sweepAmp ?? difficulty.thunderBobAmp;
-      cloud.y = cloud.baseY + Math.sin(state.tick * freq + cloud.phase) * amp;
-    } else if (cloud.kind === 'gale') {
-      cloud.y = cloud.baseY + Math.sin(state.tick * 0.06 + cloud.phase) * 8;
     } else {
-      cloud.y = cloud.baseY + Math.sin(state.tick * 0.016 + cloud.phase) * 5;
+      cloud.x -= 1.6 * speedFactor * cloud.speedMul;
+
+      if (cloud.kind === 'gale' && !cloud.warned && cloud.x <= playWidth + 95) {
+        // Gently lock onto dragon's altitude right before emitting warning horn (never homes mid-dash)
+        const effSwiftAim = inActiveClassicWave
+          ? Math.min(waveTuning.swiftAimCap, difficulty.swiftAimFactor + waveTuning.swiftAimBonus)
+          : difficulty.swiftAimFactor;
+        if (!cloud.aimLocked && effSwiftAim > 0) {
+          const aimed = cloud.baseY + (state.y - cloud.baseY) * effSwiftAim;
+          cloud.baseY = Math.max(92, Math.min(WORLD_HEIGHT - 116, aimed));
+          cloud.aimLocked = true;
+        }
+        cloud.warned = true;
+        events.push({ type: 'cloud_warn', y: cloud.baseY, style: cloud.style });
+      }
+
+      if (cloud.kind === 'thunder') {
+        const freq = cloud.sweepFreq ?? 0.036;
+        const amp = cloud.sweepAmp ?? difficulty.thunderBobAmp;
+        cloud.y = cloud.baseY + Math.sin(state.tick * freq + cloud.phase) * amp;
+      } else if (cloud.kind === 'gale') {
+        cloud.y = cloud.baseY + Math.sin(state.tick * 0.06 + cloud.phase) * 8;
+      } else if (cloud.kind === 'crow') {
+        const span = Math.max(420, spawnX * 0.92);
+        const u = Math.max(0, Math.min(1, (spawnX - cloud.x) / span));
+        const dir = cloud.dir ?? 1;
+        cloud.y = Math.max(58, Math.min(WORLD_HEIGHT - 74, cloud.baseY + dir * Math.sin(u * Math.PI) * 92));
+      } else if (cloud.kind === 'moth') {
+        const wave = Math.sin(age * 0.042 + cloud.phase) * 58 + Math.sin(age * 0.084 + cloud.phase) * 18;
+        cloud.y = Math.max(60, Math.min(WORLD_HEIGHT - 78, cloud.baseY + wave));
+      } else if (cloud.kind === 'carp') {
+        const span = Math.max(460, spawnX * 0.95);
+        const u = Math.max(0, Math.min(1, (spawnX - cloud.x) / span));
+        const dir = cloud.dir ?? -1;
+        cloud.y = Math.max(56, Math.min(WORLD_HEIGHT - 74, cloud.baseY + dir * Math.sin(u * Math.PI) * 195));
+      } else if (cloud.kind === 'kirin') {
+        const hop = -Math.abs(Math.sin(age * 0.055 + cloud.phase)) * 66;
+        cloud.y = Math.max(60, Math.min(WORLD_HEIGHT - 74, cloud.baseY + hop));
+      } else {
+        cloud.y = cloud.baseY + Math.sin(state.tick * 0.016 + cloud.phase) * 5;
+      }
     }
 
-    const hitX = 36 * cloud.scale * mods.hitboxScale;
-    const hitY = 23 * cloud.scale * mods.hitboxScale;
+    let baseHitX = 36;
+    let baseHitY = 23;
+    if (cloud.kind === 'crow') {
+      baseHitX = 28;
+      baseHitY = 18;
+    } else if (cloud.kind === 'moth') {
+      baseHitX = 26;
+      baseHitY = 24;
+    } else if (cloud.kind === 'carp') {
+      baseHitX = 32;
+      baseHitY = 20;
+    } else if (cloud.kind === 'crane') {
+      baseHitX = 30;
+      baseHitY = 16;
+    } else if (cloud.kind === 'kirin') {
+      baseHitX = 32;
+      baseHitY = 22;
+    }
+    const hitX = baseHitX * cloud.scale * mods.hitboxScale;
+    const hitY = baseHitY * cloud.scale * mods.hitboxScale;
     const absDx = Math.abs(cloud.x - dragonX);
     const absDy = Math.abs(cloud.y - state.y);
     if (
@@ -1032,6 +1880,7 @@ export function stepSimulation(
         const lostTail = state.tailSegments.length > 0;
         if (lostTail) state.tailSegments.pop();
         state.combo = [];
+        state.gotForTail = 0;
         state.safeTicks = SAFE_DURATION_TICKS;
         state.hitFlashTicks = 12;
         state.lives = Math.max(0, state.lives - 1);
@@ -1053,24 +1902,40 @@ export function stepSimulation(
       }
     } else if (
       state.mode === 'classic' &&
-      !cloud.nearMissed &&
-      state.activeTask?.id === 'close_call' &&
-      cloud.x <= dragonX + 6 &&
+      cloud.x <= dragonX + 10 &&
       cloud.x >= dragonX - hitX &&
       absDy >= hitY &&
       absDy <= hitY + 46
     ) {
-      cloud.nearMissed = true;
-      state.activeTask.progress += 1;
-      events.push({
-        type: 'near_miss',
-        x: dragonX,
-        y: state.y,
-        count: state.activeTask.progress,
-        target: state.activeTask.target,
-      });
-      if (state.activeTask.progress >= state.activeTask.target) {
-        completeActiveTask(state, events, mods.scoreMul);
+      // Independent Classic Oni Near-Miss Graze bonus (introduced smoothly after ~13s)
+      if (!cloud.grazed && state.tick >= 780 && state.safeTicks <= 0 && absDy <= hitY + 40) {
+        cloud.grazed = true;
+        state.grazes += 1;
+        const isCraneDuel = inc?.id === 'mirror_crane_duel' && cloud.kind === 'crane';
+        const rawGraze = isCraneDuel ? 6 : 3;
+        if (isCraneDuel) state.incidentBonusScore += 3;
+        const grazeBonus = addScoreWithMul(state, rawGraze, effectiveScoreMul);
+        events.push({
+          type: 'graze',
+          x: dragonX,
+          y: state.y,
+          bonus: grazeBonus,
+        });
+      }
+      // Optional Close Call perk tracking (unchanged)
+      if (!cloud.nearMissed && state.activeTask?.id === 'close_call') {
+        cloud.nearMissed = true;
+        state.activeTask.progress += 1;
+        events.push({
+          type: 'near_miss',
+          x: dragonX,
+          y: state.y,
+          count: state.activeTask.progress,
+          target: state.activeTask.target,
+        });
+        if (state.activeTask.progress >= state.activeTask.target) {
+          completeActiveTask(state, events, effectiveScoreMul);
+        }
       }
     }
 
@@ -1123,6 +1988,72 @@ export function stepSimulation(
     });
   }
 
+  // 100-point Survival Wave (Classic) & Bonus Ring Flurry (Zen) state machine
+  if (state.wavePhase === 'warning') {
+    state.waveTimerTicks -= 1;
+    if (state.waveTimerTicks <= 0) {
+      state.wavePhase = 'active';
+      state.waveTimerTicks = getWaveDurationTicks(state.waveNumber);
+      if (state.mode === 'zen') {
+        // Kick off the flowing ring arc immediately
+        state.nextRingTicks = Math.min(state.nextRingTicks, 18);
+      }
+    }
+  } else if (state.wavePhase === 'active') {
+    state.waveTimerTicks -= 1;
+    if (state.waveTimerTicks <= 0) {
+      const rawClearBonus = getWaveClearBonus(state.waveNumber);
+      const bonus = addScoreWithMul(state, rawClearBonus, effectiveScoreMul);
+      state.wavesCleared += 1;
+      state.waveShimmerTicks = WAVE_SHIMMER_TICKS;
+      state.wavePhase = 'breather';
+      state.waveTimerTicks = WAVE_BREATHER_TICKS;
+      if (state.mode === 'classic') {
+        // Polite exhale cushion so players feel relief immediately on wave clear
+        state.nextCloudTicks = Math.max(state.nextCloudTicks, 140);
+      }
+      state.tierToast = {
+        score: state.waveNumber * WAVE_POINT_STEP,
+        label: state.mode === 'zen' ? `Flurry Clear · +${bonus}` : `Wave ${state.waveNumber} Clear · +${bonus}`,
+        ticksLeft: 144,
+      };
+      events.push({
+        type: 'wave_clear',
+        wave: state.waveNumber,
+        bonus,
+        isZen: state.mode === 'zen',
+      });
+    }
+  } else if (state.wavePhase === 'breather') {
+    state.waveTimerTicks -= 1;
+    if (state.waveTimerTicks <= 0) {
+      state.wavePhase = 'idle';
+      state.waveTimerTicks = 0;
+    }
+  }
+
+  // Trigger next wave cleanly every 100 points (never stacking overlapping waves)
+  if (state.wavePhase === 'idle' && state.score >= state.nextWaveMilestone) {
+    const milestone = state.nextWaveMilestone;
+    state.waveNumber += 1;
+    state.nextWaveMilestone += WAVE_POINT_STEP;
+    state.wavePhase = 'warning';
+    state.waveTimerTicks = WAVE_WARNING_TICKS;
+    const isZen = state.mode === 'zen';
+    state.tierToast = {
+      score: milestone,
+      label: isZen ? `Ring Flurry ${state.waveNumber} · 2x Orbs` : `Wave ${state.waveNumber} · 2x Orbs`,
+      ticksLeft: 120,
+    };
+    events.push({
+      type: 'wave_start',
+      wave: state.waveNumber,
+      milestone,
+      isZen,
+      durationTicks: getWaveDurationTicks(state.waveNumber),
+    });
+  }
+
   // Announce 150 Light inflection point where Oni formations & aimed Swift dashes awaken
   if (state.mode === 'classic' && !state.tier150Announced && state.score >= 150) {
     state.tier150Announced = true;
@@ -1130,15 +2061,70 @@ export function stepSimulation(
     events.push({ type: 'tier_up', score: 150, label: 'Oni Awakened' });
   }
 
+  // Calm Incident Director: strict 60–85s cooldown, single slot, never stacks with waves
+  if (state.activeIncident) {
+    const active = state.activeIncident;
+    active.elapsedTicks += 1;
+    active.phaseTicksLeft -= 1;
+
+    // Periodic Lantern Release collectible spawns (3 spaced lanterns during active beat)
+    if (
+      active.id === 'lantern_release' &&
+      active.phase === 'active' &&
+      active.spawnedCount < 3 &&
+      active.elapsedTicks >= 120 + active.spawnedCount * 165
+    ) {
+      const ly = 104 + rng() * (WORLD_HEIGHT - 224);
+      state.extraLanterns.push({
+        id: state.nextEntityId++,
+        x: playWidth + 46,
+        y: ly,
+        baseY: ly,
+        phase: rng() * Math.PI * 2,
+        col: pickOrbColor(rng),
+      });
+      active.spawnedCount += 1;
+    }
+
+    if (active.phaseTicksLeft <= 0) {
+      if (active.phase === 'telegraph') {
+        active.phase = 'active';
+        active.phaseTicksLeft = getIncidentDef(active.id).durationTicks;
+      } else if (active.phase === 'active') {
+        active.phase = 'fade';
+        active.phaseTicksLeft = INCIDENT_FADE_TICKS;
+      } else {
+        const endedId = active.id;
+        state.activeIncident = null;
+        state.nextIncidentTicks = rollIncidentCooldown(rng);
+        events.push({ type: 'incident_end', id: endedId });
+      }
+    }
+  } else if (state.wavePhase === 'idle') {
+    state.nextIncidentTicks -= 1;
+    if (state.nextIncidentTicks <= 0) {
+      const picked = pickNextIncident(state.mode, state.score, state.recentIncidents, rng);
+      if (picked) {
+        startIncident(state, picked.id, playWidth, rng, events);
+      } else {
+        state.nextIncidentTicks = rollIncidentCooldown(rng);
+      }
+    }
+  }
+
   // Detect score milestone crossing (100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000+)
   const nextMilestone = getMilestoneForScore(state.score);
   if (nextMilestone.level > state.milestoneLevel) {
     state.milestoneLevel = nextMilestone.level;
-    if (state.mode === 'classic') {
+    const unlockedMythical =
+      state.mode === 'classic'
+        ? MYTHICAL_ENEMY_UNLOCKS.find((entry) => entry.score === nextMilestone.score)
+        : undefined;
+    if (state.mode === 'classic' && (state.wavePhase === 'idle' || unlockedMythical)) {
       state.tierToast = {
         score: nextMilestone.score,
-        label: nextMilestone.label,
-        ticksLeft: 144,
+        label: unlockedMythical ? `${unlockedMythical.label} Awakens` : nextMilestone.label,
+        ticksLeft: unlockedMythical ? 180 : 144,
       };
     }
     events.push({

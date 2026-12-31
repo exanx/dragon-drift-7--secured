@@ -358,7 +358,7 @@ export interface ActiveSpectacle {
 }
 
 export const STAGE_DURATION_TICKS = 2100; // ~35s per cultural or natural realm so runs journey through diverse worlds
-export const DAY_NIGHT_CYCLE_TICKS = 4200; // ~70s full sunrise -> day -> sunset -> night -> dawn cycle
+export const DAY_NIGHT_CYCLE_TICKS = 9000; // ~150s (2.5m) full sunrise -> day -> sunset -> night -> dawn cycle
 export const START_CYCLE_OFFSET = 0.4; // Opens in warm golden dusk with sun descending toward the right horizon
 export const STAR_SCROLL_SPEED = 0.04; // Celestial vault drift
 export const FAR_SCROLL_SPEED = 0.28; // Distant horizon mountain parallax speed
@@ -646,13 +646,16 @@ export function getActiveBiome(
 
   const sunElevation = Math.sin(angle); // -1..1
   const moonElevation = -sunElevation; // -1..1
-  const sunProgress = 0.5 - 0.5 * Math.cos(angle); // 0 = left horizon -> 0.5 = zenith -> 1 = right horizon
-  const moonProgress = 0.5 + 0.5 * Math.cos(angle); // 0 = left horizon -> 0.5 = zenith -> 1 = right horizon
+  // Blend steady linear glide with gentle cosine ease so sun & moon never rush past noon/midnight
+  const sunLinear = phase <= 0.5 ? phase * 2 : (1 - phase) * 2;
+  const sunCos = 0.5 - 0.5 * Math.cos(angle);
+  const sunProgress = 0.55 * sunLinear + 0.45 * sunCos; // 0 = left horizon -> 0.5 = zenith -> 1 = right horizon
+  const moonProgress = 1 - sunProgress; // Opposite horizon arc across the night sky
 
-  // Illumination strictly follows solar elevation; moon fades in/out only near the horizon
-  const daylight = smootherstep((sunElevation + 0.18) / 0.62);
+  // Illumination strictly follows solar elevation with wider dawn/dusk twilight blending
+  const daylight = smootherstep((sunElevation + 0.24) / 0.74);
   const nightAlpha = Math.max(0.06, Math.min(0.98, 1 - daylight * 0.94));
-  const moonAlpha = smootherstep((moonElevation + 0.16) / 0.24);
+  const moonAlpha = smootherstep((moonElevation + 0.14) / 0.26);
   const isNight = sunElevation < -0.02;
 
   const chosenThemeId = getSkyThemeIdForChoice(skyChoice);

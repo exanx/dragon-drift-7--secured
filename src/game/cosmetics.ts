@@ -124,65 +124,65 @@ export const DAILY_DISCOUNT_PERCENT = 30;
 
 export const FLIGHT_TRAILS: readonly CosmeticItem<FlightTrailId>[] = [
   { id: 'none', name: 'Clear Air', subtitle: 'Pure silent sky wake', price: 0, accent: '#ffe6bc' },
-  { id: 'sakura_petals', name: 'Sakura Petals', subtitle: 'Drifting blush blossoms', price: 45, accent: '#ff9ebb', secondary: '#ffe8f0' },
-  { id: 'gold_ink', name: 'Golden Calligraphy', subtitle: 'Warm brushed ink strokes', price: 85, accent: '#ffd166', secondary: '#a4641f' },
-  { id: 'jade_mist', name: 'Jade Mist', subtitle: 'Curling sea-jade clouds', price: 120, accent: '#6ee7d8', secondary: '#2c8f83' },
-  { id: 'firefly_sparks', name: 'Firefly Sparks', subtitle: 'Floating amber lantern motes', price: 160, accent: '#ffc532', secondary: '#fff3b8' },
-  { id: 'starlight_ink', name: 'Starlight Dust', subtitle: 'Violet stardust & sparkles', price: 240, adStamps: 3, accent: '#c49aff', secondary: '#eef3ff' },
+  { id: 'sakura_petals', name: 'Sakura Petals', subtitle: 'Drifting blush blossoms', price: 120, accent: '#ff9ebb', secondary: '#ffe8f0' },
+  { id: 'gold_ink', name: 'Golden Calligraphy', subtitle: 'Warm brushed ink strokes', price: 260, accent: '#ffd166', secondary: '#a4641f' },
+  { id: 'jade_mist', name: 'Jade Mist', subtitle: 'Curling sea-jade clouds', price: 480, accent: '#6ee7d8', secondary: '#2c8f83' },
+  { id: 'firefly_sparks', name: 'Firefly Sparks', subtitle: 'Floating amber lantern motes', price: 780, accent: '#ffc532', secondary: '#fff3b8' },
+  { id: 'starlight_ink', name: 'Starlight Dust', subtitle: 'Violet stardust & sparkles', price: 1250, adStamps: 3, accent: '#c49aff', secondary: '#eef3ff' },
 ];
 
 export const TAIL_CHARMS: readonly CosmeticItem<TailCharmId>[] = [
   { id: 'none', name: 'Natural Tip', subtitle: 'Unadorned dragon tail', price: 0, accent: '#ffe6bc' },
-  { id: 'silk_tassel', name: 'Crimson Tassel', subtitle: 'Braided bell & silk fringe', price: 40, accent: '#d93838', secondary: '#ffd166' },
-  { id: 'paper_lantern', name: 'Mini Lantern', subtitle: 'Glowing pocket sky lantern', price: 75, accent: '#ff9d3b', secondary: '#fff5c8' },
-  { id: 'twin_ribbons', name: 'Imperial Ribbons', subtitle: 'Twin fluttering silk streamers', price: 110, accent: '#5de2c5', secondary: '#ffd166' },
-  { id: 'celestial_pearl', name: 'Moon Pearl', subtitle: 'Pearl inside a brass crescent', price: 150, accent: '#e6f8ff', secondary: '#ffd98a' },
-  { id: 'lantern_kite', name: 'Golden Kite', subtitle: 'Tiny diamond festival kite', price: 200, adStamps: 2, accent: '#ffd166', secondary: '#ff6f91' },
+  { id: 'silk_tassel', name: 'Crimson Tassel', subtitle: 'Braided bell & silk fringe', price: 110, accent: '#d93838', secondary: '#ffd166' },
+  { id: 'paper_lantern', name: 'Mini Lantern', subtitle: 'Glowing pocket sky lantern', price: 240, accent: '#ff9d3b', secondary: '#fff5c8' },
+  { id: 'twin_ribbons', name: 'Imperial Ribbons', subtitle: 'Twin fluttering silk streamers', price: 420, accent: '#5de2c5', secondary: '#ffd166' },
+  { id: 'celestial_pearl', name: 'Moon Pearl', subtitle: 'Pearl inside a brass crescent', price: 700, accent: '#e6f8ff', secondary: '#ffd98a' },
+  { id: 'lantern_kite', name: 'Golden Kite', subtitle: 'Tiny diamond festival kite', price: 1100, adStamps: 2, accent: '#ffd166', secondary: '#ff6f91' },
 ];
 
 export const ORB_THEMES: readonly CosmeticItem<OrbThemeId>[] = [
   { id: 'classic', name: 'Spirit Orbs', subtitle: 'Classic glowing medallions', price: 0, accent: '#ffb347', secondary: '#6ee7d8' },
-  { id: 'origami_stars', name: 'Origami Stars', subtitle: 'Folded paper geometric stars', price: 50, accent: '#ffd98a', secondary: '#fff5e0' },
-  { id: 'crescent_moons', name: 'Crescent Moons', subtitle: 'Tilted moon arcs & starlight', price: 90, accent: '#e4eeff', secondary: '#ffd166' },
-  { id: 'lotus_blooms', name: 'Lotus Blooms', subtitle: 'Layered glowing blossoms', price: 130, accent: '#ff9ebb', secondary: '#fff2d8' },
-  { id: 'lantern_beads', name: 'Glass Lanterns', subtitle: 'Mini ribbed lantern beads', price: 170, accent: '#ffaa44', secondary: '#fff6cc' },
-  { id: 'crystal_gems', name: 'Sky Crystals', subtitle: 'Faceted radiant prisms', price: 220, accent: '#8cf5e8', secondary: '#ffffff' },
+  { id: 'origami_stars', name: 'Origami Stars', subtitle: 'Folded paper geometric stars', price: 140, accent: '#ffd98a', secondary: '#fff5e0' },
+  { id: 'crescent_moons', name: 'Crescent Moons', subtitle: 'Tilted moon arcs & starlight', price: 300, accent: '#e4eeff', secondary: '#ffd166' },
+  { id: 'lotus_blooms', name: 'Lotus Blooms', subtitle: 'Layered glowing blossoms', price: 540, accent: '#ff9ebb', secondary: '#fff2d8' },
+  { id: 'lantern_beads', name: 'Glass Lanterns', subtitle: 'Mini ribbed lantern beads', price: 860, accent: '#ffaa44', secondary: '#fff6cc' },
+  { id: 'crystal_gems', name: 'Sky Crystals', subtitle: 'Faceted radiant prisms', price: 1200, accent: '#8cf5e8', secondary: '#ffffff' },
 ];
 
 export const SKY_CHOICES: readonly CosmeticItem<SkyChoiceId>[] = [
   { id: 'auto', name: 'Natural Cycle', subtitle: 'Classic dawn-to-night flow', price: 0, accent: '#e89582', secondary: '#2b265c' },
-  { id: 'copper_dawn', name: 'Copper Dawn', subtitle: 'Start at rose-copper sunrise', price: 60, accent: '#f2b179', secondary: '#875776' },
-  { id: 'jade_morning', name: 'Jade Morning', subtitle: 'Start in bright cerulean air', price: 60, accent: '#4a8eb8', secondary: '#ecd0a5' },
-  { id: 'vermilion_sunset', name: 'Vermilion Sunset', subtitle: 'Start at crimson dusk', price: 90, accent: '#eb754c', secondary: '#8e385f' },
-  { id: 'emerald_aurora', name: 'Emerald Aurora', subtitle: 'Start beneath teal auroras', price: 120, accent: '#5ef5b8', secondary: '#123347' },
-  { id: 'lantern_amber', name: 'Amber Night', subtitle: 'Start in warm lantern night', price: 120, accent: '#c97149', secondary: '#1d1438' },
+  { id: 'copper_dawn', name: 'Copper Dawn', subtitle: 'Start at rose-copper sunrise', price: 180, accent: '#f2b179', secondary: '#875776' },
+  { id: 'jade_morning', name: 'Jade Morning', subtitle: 'Start in bright cerulean air', price: 180, accent: '#4a8eb8', secondary: '#ecd0a5' },
+  { id: 'vermilion_sunset', name: 'Vermilion Sunset', subtitle: 'Start at crimson dusk', price: 380, accent: '#eb754c', secondary: '#8e385f' },
+  { id: 'emerald_aurora', name: 'Emerald Aurora', subtitle: 'Start beneath teal auroras', price: 680, accent: '#5ef5b8', secondary: '#123347' },
+  { id: 'lantern_amber', name: 'Amber Night', subtitle: 'Start in warm lantern night', price: 680, accent: '#c97149', secondary: '#1d1438' },
 ];
 
 export const CHIME_PACKS: readonly CosmeticItem<ChimePackId>[] = [
   { id: 'guzheng', name: 'Guzheng', subtitle: 'Warm signature harp tones', price: 0, accent: '#ffd98a' },
-  { id: 'bamboo_flute', name: 'Bamboo Flute', subtitle: 'Soft airy breathy melody', price: 55, accent: '#8ed8a0' },
-  { id: 'wind_chimes', name: 'Glass Chimes', subtitle: 'Crisp shimmering overtones', price: 85, accent: '#a8e6ff' },
-  { id: 'koto', name: 'Silk Koto', subtitle: 'Quick bright plucked notes', price: 115, accent: '#ff9ebb' },
-  { id: 'singing_bowl', name: 'Singing Bowl', subtitle: 'Long calm harmonic hum', price: 150, accent: '#e6b85c' },
-  { id: 'music_box', name: 'Celestial Box', subtitle: 'Sparkling high celesta bells', price: 190, accent: '#d6b8ff' },
+  { id: 'bamboo_flute', name: 'Bamboo Flute', subtitle: 'Soft airy breathy melody', price: 150, accent: '#8ed8a0' },
+  { id: 'wind_chimes', name: 'Glass Chimes', subtitle: 'Crisp shimmering overtones', price: 280, accent: '#a8e6ff' },
+  { id: 'koto', name: 'Silk Koto', subtitle: 'Quick bright plucked notes', price: 460, accent: '#ff9ebb' },
+  { id: 'singing_bowl', name: 'Singing Bowl', subtitle: 'Long calm harmonic hum', price: 740, accent: '#e6b85c' },
+  { id: 'music_box', name: 'Celestial Box', subtitle: 'Sparkling high celesta bells', price: 1050, accent: '#d6b8ff' },
 ];
 
 export const AVATAR_FRAMES: readonly CosmeticItem<AvatarFrameId>[] = [
   { id: 'brass', name: 'Antique Brass', subtitle: 'Classic hammered gold ring', price: 0, accent: '#d49d46', secondary: '#7d531d' },
-  { id: 'vermilion_lacquer', name: 'Lacquer Seal', subtitle: 'Cinnabar red & gold rim', price: 45, accent: '#d93838', secondary: '#ffd166' },
-  { id: 'jade_carving', name: 'Imperial Jade', subtitle: 'Carved celadon & gilt edge', price: 80, accent: '#48c9a9', secondary: '#e8d294' },
-  { id: 'moonlit_silver', name: 'Moonlit Silver', subtitle: 'Frosted celestial silver rim', price: 115, accent: '#dbeaff', secondary: '#7a8fc7' },
-  { id: 'lotus_bloom', name: 'Lotus Gold', subtitle: 'Rose-blossom royal double rim', price: 155, accent: '#ff9ebb', secondary: '#ffd98a' },
-  { id: 'aurora_prism', name: 'Aurora Prism', subtitle: 'Iridescent teal-gold-violet', price: 260, adStamps: 4, accent: '#6ee7d8', secondary: '#c49aff' },
+  { id: 'vermilion_lacquer', name: 'Lacquer Seal', subtitle: 'Cinnabar red & gold rim', price: 120, accent: '#d93838', secondary: '#ffd166' },
+  { id: 'jade_carving', name: 'Imperial Jade', subtitle: 'Carved celadon & gilt edge', price: 260, accent: '#48c9a9', secondary: '#e8d294' },
+  { id: 'moonlit_silver', name: 'Moonlit Silver', subtitle: 'Frosted celestial silver rim', price: 480, accent: '#dbeaff', secondary: '#7a8fc7' },
+  { id: 'lotus_bloom', name: 'Lotus Gold', subtitle: 'Rose-blossom royal double rim', price: 820, accent: '#ff9ebb', secondary: '#ffd98a' },
+  { id: 'aurora_prism', name: 'Aurora Prism', subtitle: 'Iridescent teal-gold-violet', price: 1400, adStamps: 4, accent: '#6ee7d8', secondary: '#c49aff' },
 ];
 
 export const RIPPLE_STYLES: readonly CosmeticItem<RippleStyleId>[] = [
   { id: 'gold_ring', name: 'Gold Ring', subtitle: 'Clean expanding warm circle', price: 0, accent: '#ffe9b8' },
-  { id: 'ink_splash', name: 'Ink Brush', subtitle: 'Sumi-e indigo & gold brush', price: 40, accent: '#8e84c9', secondary: '#ffd98a' },
-  { id: 'petal_puff', name: 'Petal Puff', subtitle: 'Blooming sakura petal ring', price: 70, accent: '#ff9ebb', secondary: '#ffe8f0' },
-  { id: 'water_drop', name: 'Dew Ripple', subtitle: 'Twin jade concentric waves', price: 100, accent: '#6ee7d8', secondary: '#d8fff9' },
-  { id: 'spark_bloom', name: 'Spark Bloom', subtitle: 'Fine radial gold sparks', price: 135, accent: '#ffc532', secondary: '#fff6cc' },
-  { id: 'moon_halo', name: 'Moon Halo', subtitle: 'Silver-pearl crescent arc', price: 175, accent: '#e6f0ff', secondary: '#9fbaff' },
+  { id: 'ink_splash', name: 'Ink Brush', subtitle: 'Sumi-e indigo & gold brush', price: 110, accent: '#8e84c9', secondary: '#ffd98a' },
+  { id: 'petal_puff', name: 'Petal Puff', subtitle: 'Blooming sakura petal ring', price: 240, accent: '#ff9ebb', secondary: '#ffe8f0' },
+  { id: 'water_drop', name: 'Dew Ripple', subtitle: 'Twin jade concentric waves', price: 420, accent: '#6ee7d8', secondary: '#d8fff9' },
+  { id: 'spark_bloom', name: 'Spark Bloom', subtitle: 'Fine radial gold sparks', price: 660, accent: '#ffc532', secondary: '#fff6cc' },
+  { id: 'moon_halo', name: 'Moon Halo', subtitle: 'Silver-pearl crescent arc', price: 950, accent: '#e6f0ff', secondary: '#9fbaff' },
 ];
 
 export const DEFAULT_AVATAR_FRAME_ID: AvatarFrameId = 'brass';

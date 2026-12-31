@@ -143,14 +143,14 @@ test('Quick Bite awards +10 bonus pts for 3 Yellow orbs in a row and resets on o
   assert.ok((s.activeTask?.resetFlashTicks ?? 0) > 0);
   assert.equal(resetRes.events.some((e) => e.type === 'task_reset'), true);
 
-  // Eat 3 Yellow in a row -> +3 orbs +5 harmony +10 bonus = +18 pts total
+  // Eat 3 Yellow in a row -> +3 orbs +10 Quick Bite bonus = +13 pts total (Harmony now triggers at 5)
   const before = s.score;
   for (let i = 0; i < 3; i++) {
     s.stars.push({ id: 10 + i, x: dx, y: s.y, col: YELLOW_ORB_COL, phase: 0, pulled: false });
     stepSimulation(s, false, 360, () => 0.5);
   }
   assert.equal(s.activeTask, null);
-  assert.equal(s.score, before + 3 + 5 + 10);
+  assert.equal(s.score, before + 3 + 10);
   assert.equal(s.tasksCompleted, 1);
 });
 

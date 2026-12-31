@@ -1,4 +1,4 @@
-import { RunSnapshot, SimState, STARS_PER_TAIL_SEGMENT } from './types';
+import { COMBO_LENGTH, RunSnapshot, SimState, STARS_PER_TAIL_SEGMENT } from './types';
 
 /** Authoritative ceilings enforced identically across client, storage, sync, and Firestore rules. */
 export const MAX_AUTHORITATIVE_SCORE = 50_000;
@@ -79,6 +79,18 @@ export function validateRunIntegrity(
   const tasks = state.tasksCompleted;
   const bonusOrbs = state.bonusOrbsEarned;
 
+  const ringsPassed = state.ringsPassed;
+  const goldenGatesPassed = state.goldenGatesPassed;
+  const cometsCaught = state.cometsCaught;
+  const grazes = state.grazes;
+  const tailBursts = state.tailBursts;
+  const ascentCount = state.ascentCount;
+  const wavesCleared = state.wavesCleared;
+
+  const incidentCount = state.incidentCount ?? 0;
+  const incidentBonusScore = state.incidentBonusScore ?? 0;
+  const incidentBonusOrbs = state.incidentBonusOrbs ?? 0;
+
   if (
     !isSafeNonNegInt(score) ||
     !isSafeNonNegInt(tailLength) ||
@@ -88,7 +100,17 @@ export function validateRunIntegrity(
     !isSafeNonNegInt(pearls) ||
     !isSafeNonNegInt(combos) ||
     !isSafeNonNegInt(tasks) ||
-    !isSafeNonNegInt(bonusOrbs)
+    !isSafeNonNegInt(bonusOrbs) ||
+    !isSafeNonNegInt(ringsPassed) ||
+    !isSafeNonNegInt(goldenGatesPassed) ||
+    !isSafeNonNegInt(cometsCaught) ||
+    !isSafeNonNegInt(grazes) ||
+    !isSafeNonNegInt(tailBursts) ||
+    !isSafeNonNegInt(ascentCount) ||
+    !isSafeNonNegInt(wavesCleared) ||
+    !isSafeNonNegInt(incidentCount) ||
+    !isSafeNonNegInt(incidentBonusScore) ||
+    !isSafeNonNegInt(incidentBonusOrbs)
   ) {
     return { valid: false, reason: 'invalid_numeric_field' };
   }
@@ -100,8 +122,8 @@ export function validateRunIntegrity(
     return { valid: false, reason: 'tail_exceeds_cap' };
   }
 
-  // Exact rules invariants: every orb grants >= 1 Light and 10 orbs are required per tail segment.
-  if (tailLength * STARS_PER_TAIL_SEGMENT > totalStars) {
+  // Exact rules invariants: every 5 matching orbs grant >= 5 orb pts + 5 Harmony pts (>= 10 Light) and grow 1 tail segment.
+  if (tailLength * COMBO_LENGTH > totalStars) {
     return { valid: false, reason: 'tail_exceeds_orbs' };
   }
   if (tailLength * STARS_PER_TAIL_SEGMENT > score) {
@@ -112,17 +134,18 @@ export function validateRunIntegrity(
   }
 
   // Event-rate bounds (~2x generous headroom above fastest possible spawns at max difficulty).
-  const maxPlausibleStars = Math.floor(tick / 20) + 12;
+  const maxPlausibleStars = Math.floor(tick / 20) + 12 + incidentBonusOrbs;
   if (totalStars > maxPlausibleStars) {
     return { valid: false, reason: 'orb_rate_exceeded' };
   }
 
-  const maxPlausibleLanterns = Math.floor(tick / 400) + 3;
+  const maxPlausibleIncidents = Math.floor(tick / 3600) + 1;
+  const maxPlausibleLanterns = Math.floor(tick / 400) + 3 + maxPlausibleIncidents * 3;
   if (lanterns > maxPlausibleLanterns) {
     return { valid: false, reason: 'lantern_rate_exceeded' };
   }
 
-  const maxPlausiblePearls = Math.floor(tick / 400) + 3;
+  const maxPlausiblePearls = Math.floor(tick / 400) + 3 + maxPlausibleIncidents;
   if (pearls > maxPlausiblePearls) {
     return { valid: false, reason: 'pearl_rate_exceeded' };
   }
@@ -136,18 +159,53 @@ export function validateRunIntegrity(
     return { valid: false, reason: 'task_rate_exceeded' };
   }
 
-  if (bonusOrbs > tasks * 15) {
+  const maxPlausibleRings = Math.floor(tick / 260) + 3 + maxPlausibleIncidents * 3;
+  if (ringsPassed > maxPlausibleRings || goldenGatesPassed > ringsPassed) {
+    return { valid: false, reason: 'ring_rate_exceeded' };
+  }
+
+  const maxPlausibleComets = Math.floor(tick / 650) + 2 + maxPlausibleIncidents * 2;
+  if (cometsCaught > maxPlausibleComets) {
+    return { valid: false, reason: 'comet_rate_exceeded' };
+  }
+
+  const maxPlausibleGrazes = state.mode === 'classic' ? Math.floor(tick / 50) + 4 : 0;
+  if (grazes > maxPlausibleGrazes) {
+    return { valid: false, reason: 'graze_rate_exceeded' };
+  }
+
+  const maxPlausibleBursts = Math.floor(tick / 360) + 2;
+  if (tailBursts > maxPlausibleBursts) {
+    return { valid: false, reason: 'burst_rate_exceeded' };
+  }
+
+  const maxPlausibleWaves = Math.floor(tick / 720) + 1;
+  if (wavesCleared > maxPlausibleWaves) {
+    return { valid: false, reason: 'wave_rate_exceeded' };
+  }
+
+  const maxBonusOrbs = tasks * 15 + goldenGatesPassed * 2 + cometsCaught * 3;
+  if (bonusOrbs > maxBonusOrbs) {
     return { valid: false, reason: 'bonus_orbs_exceed_tasks' };
   }
 
-  // Upper bound using max simultaneous orbValueMul (2x) and scoreMul (1.25x) plus generous rounding slack.
+  // Upper bound using max simultaneous orbValueMul (2x), active 100-point wave (2x), scoreMul (1.25x), and Celestial Ascent (2x)
+  const ascentMul = ascentCount > 0 ? 2 : 1;
+  const maxOrbMul = wavesCleared > 0 || state.wavePhase === 'active' ? 4 : 2;
   const maxRawPoints =
-    totalStars * 2 +
+    totalStars * maxOrbMul +
     combos * 5 +
     lanterns * 3 +
     pearls * 5 +
-    tasks * 10;
-  const maxScoreFromEvents = Math.ceil(maxRawPoints * 1.25) + 25;
+    tasks * 10 +
+    (ringsPassed - goldenGatesPassed) * 4 +
+    goldenGatesPassed * 8 +
+    cometsCaught * 4 +
+    grazes * 3 +
+    tailBursts * 8 +
+    wavesCleared * 20 +
+    Math.min(incidentBonusScore, maxPlausibleIncidents * 40);
+  const maxScoreFromEvents = Math.ceil(maxRawPoints * 1.25 * ascentMul) + 25;
   if (score > maxScoreFromEvents) {
     return { valid: false, reason: 'score_exceeds_event_bound' };
   }

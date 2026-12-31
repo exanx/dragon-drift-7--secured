@@ -378,6 +378,62 @@ export class DragonAudio {
     }
   }
 
+  public playRingPass(isGolden: boolean): void {
+    const voice = VOICE_PROFILES[this.chimePack] ?? VOICE_PROFILES.guzheng;
+    if (isGolden) {
+      [587.33, 783.99, 1046.5, 1174.66].forEach((f, i) => {
+        this.playTone(f, 0.65 * voice.durationMul, 0.085, voice.wave, i * 0.05, undefined, voice.attack);
+      });
+    } else {
+      this.playTone(659.25, 0.42 * voice.durationMul, 0.075, 'sine', 0, 783.99, 0.012);
+      this.playTone(987.77, 0.36 * voice.durationMul, 0.045, 'triangle', 0.045, undefined, 0.012);
+    }
+  }
+
+  public playCometCatch(): void {
+    [880.0, 1046.5, 1318.51, 1567.98].forEach((f, i) => {
+      this.playTone(f, 0.48, 0.055, 'sine', i * 0.04, undefined, 0.01);
+    });
+  }
+
+  public playGraze(): void {
+    this.playTone(740.0, 0.22, 0.052, 'triangle', 0, 987.77, 0.008);
+    this.playTone(1174.66, 0.18, 0.028, 'sine', 0.025, undefined, 0.008);
+  }
+
+  public playAscentStart(): void {
+    [392.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.playTone(f, 0.95, 0.068, i % 2 === 0 ? 'triangle' : 'sine', i * 0.055, undefined, 0.02);
+    });
+  }
+
+  public playTailBurst(): void {
+    this.playNoiseBurst(0.32, 0.065, 920, 260, 0, 0.9);
+    this.playTone(440.0, 0.5, 0.08, 'triangle', 0, 659.25, 0.015);
+    this.playTone(880.0, 0.55, 0.05, 'sine', 0.04, undefined, 0.015);
+  }
+
+  public playWaveStart(isZen: boolean): void {
+    if (isZen) {
+      [523.25, 659.25, 783.99].forEach((f, i) => {
+        this.playTone(f, 0.72, 0.052, 'sine', i * 0.08, undefined, 0.025);
+      });
+    } else {
+      // Warm low temple horn announcing the incoming Oni wave
+      this.playTone(130.81, 0.85, 0.078, 'triangle', 0, 146.83, 0.06);
+      this.playTone(196.0, 0.75, 0.044, 'sine', 0.05, 220.0, 0.05);
+    }
+  }
+
+  public playWaveClear(isZen: boolean): void {
+    const notes = isZen
+      ? [587.33, 783.99, 987.77, 1174.66]
+      : [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, i) => {
+      this.playTone(f, 0.78, 0.07, i % 2 === 0 ? 'triangle' : 'sine', i * 0.055, undefined, 0.018);
+    });
+  }
+
   public dispose(): void {
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

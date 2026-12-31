@@ -15,7 +15,25 @@ export type GameMode = 'classic' | 'zen';
 
 export type OrbColor = '#ffb347' | '#ff6f91' | '#6ee7d8';
 
-export type CloudKind = 'mist' | 'thunder' | 'gale';
+export type WavePhase = 'idle' | 'warning' | 'active' | 'breather';
+
+export type MythicalEnemyKind = 'crow' | 'moth' | 'carp' | 'crane' | 'kirin';
+
+export type CloudKind = 'mist' | 'thunder' | 'gale' | MythicalEnemyKind;
+
+export interface MythicalEnemyMeta {
+  kind: MythicalEnemyKind;
+  score: number;
+  label: string;
+}
+
+export const MYTHICAL_ENEMY_UNLOCKS: readonly MythicalEnemyMeta[] = Object.freeze([
+  Object.freeze({ kind: 'crow', score: 500, label: 'Cinder Crow' }),
+  Object.freeze({ kind: 'moth', score: 750, label: 'Spirit Moth' }),
+  Object.freeze({ kind: 'carp', score: 1000, label: 'Tempest Carp' }),
+  Object.freeze({ kind: 'crane', score: 1500, label: 'Mirror Crane' }),
+  Object.freeze({ kind: 'kirin', score: 2000, label: 'Eclipse Kirin' }),
+]);
 
 export type OniStyleId =
   | 'indigo'
@@ -36,6 +54,22 @@ export const ONI_STYLE_IDS: readonly OniStyleId[] = Object.freeze([
   'bronze',
   'cobalt',
   'rose',
+]);
+
+export interface OniStyleUnlock {
+  id: OniStyleId;
+  score: number;
+}
+
+export const ONI_STYLE_UNLOCKS: readonly OniStyleUnlock[] = Object.freeze([
+  Object.freeze({ id: 'indigo', score: 0 }),
+  Object.freeze({ id: 'crimson', score: 0 }),
+  Object.freeze({ id: 'teal', score: 0 }),
+  Object.freeze({ id: 'emerald', score: 0 }),
+  Object.freeze({ id: 'plum', score: 0 }),
+  Object.freeze({ id: 'bronze', score: 200 }),
+  Object.freeze({ id: 'cobalt', score: 300 }),
+  Object.freeze({ id: 'rose', score: 400 }),
 ]);
 
 export type WeatherKind = 'clear' | 'petals' | 'snow' | 'rain' | 'fireflies';
@@ -122,7 +156,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'amber_koi',
     name: 'Amber Koi',
     unlockLight: 12,
-    shopPrice: 20,
+    shopPrice: 40,
     tier: 'classic',
     shape: 'classic',
     body: '#e06d2b',
@@ -137,7 +171,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'bamboo_mist',
     name: 'Bamboo Mist',
     unlockLight: 18,
-    shopPrice: 30,
+    shopPrice: 65,
     tier: 'classic',
     shape: 'classic',
     body: '#5d8f66',
@@ -152,7 +186,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'jade',
     name: 'Jade River',
     unlockLight: 25,
-    shopPrice: 40,
+    shopPrice: 90,
     tier: 'classic',
     shape: 'classic',
     body: '#1f8a70',
@@ -167,7 +201,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'cerulean_tide',
     name: 'Cerulean Tide',
     unlockLight: 38,
-    shopPrice: 55,
+    shopPrice: 125,
     tier: 'classic',
     shape: 'classic',
     body: '#2c7fb0',
@@ -182,7 +216,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'cinnabar_ink',
     name: 'Ink & Gold',
     unlockLight: 48,
-    shopPrice: 70,
+    shopPrice: 165,
     tier: 'classic',
     shape: 'classic',
     body: '#353140',
@@ -197,7 +231,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'plum_lantern',
     name: 'Plum Blossom',
     unlockLight: 54,
-    shopPrice: 80,
+    shopPrice: 205,
     tier: 'classic',
     shape: 'classic',
     body: '#7a3f78',
@@ -212,7 +246,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'lotus',
     name: 'Lotus Dawn',
     unlockLight: 60,
-    shopPrice: 90,
+    shopPrice: 250,
     tier: 'classic',
     shape: 'classic',
     body: '#c84b7a',
@@ -227,7 +261,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'saffron_cloud',
     name: 'Saffron Sun',
     unlockLight: 80,
-    shopPrice: 120,
+    shopPrice: 310,
     tier: 'classic',
     shape: 'classic',
     body: '#d9992b',
@@ -242,7 +276,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'indigo',
     name: 'Moonlit Sky',
     unlockLight: 100,
-    shopPrice: 150,
+    shopPrice: 380,
     tier: 'classic',
     shape: 'classic',
     body: '#3b4f9e',
@@ -257,7 +291,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'sun_phoenix',
     name: 'Solar Phoenix',
     unlockLight: 150,
-    shopPrice: 220,
+    shopPrice: 550,
     tier: 'mythic',
     shape: 'phoenix',
     body: '#e85d22',
@@ -273,7 +307,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'frost_wyrm',
     name: 'Glacier Wyrm',
     unlockLight: 220,
-    shopPrice: 300,
+    shopPrice: 750,
     tier: 'mythic',
     shape: 'crystal',
     body: '#3d9ad1',
@@ -289,7 +323,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'cloud_kirin',
     name: 'Imperial Kirin',
     unlockLight: 300,
-    shopPrice: 400,
+    shopPrice: 1000,
     tier: 'mythic',
     shape: 'kirin',
     body: '#f2ead8',
@@ -305,7 +339,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'eclipse_sovereign',
     name: 'Eclipse Sovereign',
     unlockLight: 400,
-    shopPrice: 520,
+    shopPrice: 1300,
     tier: 'mythic',
     shape: 'eclipse',
     body: '#1b1433',
@@ -321,7 +355,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'tempest_serpent',
     name: 'Tempest Serpent',
     unlockLight: 480,
-    shopPrice: 650,
+    shopPrice: 1650,
     tier: 'mythic',
     shape: 'tempest',
     body: '#2a4d7d',
@@ -337,7 +371,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'sakura_spirit',
     name: 'Sakura Kitsune',
     unlockLight: 560,
-    shopPrice: 780,
+    shopPrice: 2000,
     tier: 'mythic',
     shape: 'sakura',
     body: '#faf0f4',
@@ -353,7 +387,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'obsidian_oni',
     name: 'Crimson Oni',
     unlockLight: 650,
-    shopPrice: 920,
+    shopPrice: 2400,
     tier: 'mythic',
     shape: 'oni',
     body: '#2c222e',
@@ -369,7 +403,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'coral_leviathan',
     name: 'Reef Leviathan',
     unlockLight: 750,
-    shopPrice: 1100,
+    shopPrice: 2850,
     tier: 'mythic',
     shape: 'leviathan',
     body: '#116d78',
@@ -385,7 +419,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'desert_sphinx',
     name: 'Sun Sphinx',
     unlockLight: 860,
-    shopPrice: 1280,
+    shopPrice: 3350,
     tier: 'mythic',
     shape: 'sphinx',
     body: '#d4a34a',
@@ -401,7 +435,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'forest_stag',
     name: 'Verdant Dryad',
     unlockLight: 980,
-    shopPrice: 1480,
+    shopPrice: 3900,
     tier: 'mythic',
     shape: 'dryad',
     body: '#2f6e49',
@@ -417,7 +451,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'nebula_astral',
     name: 'Nebula Astral',
     unlockLight: 1100,
-    shopPrice: 1700,
+    shopPrice: 4500,
     tier: 'mythic',
     shape: 'nebula',
     body: '#48297a',
@@ -433,7 +467,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'clockwork_drake',
     name: 'Brass Automaton',
     unlockLight: 1220,
-    shopPrice: 1950,
+    shopPrice: 5100,
     tier: 'mythic',
     shape: 'clockwork',
     body: '#b8823c',
@@ -449,7 +483,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'origami_crane',
     name: 'Folded Origami',
     unlockLight: 1360,
-    shopPrice: 2200,
+    shopPrice: 5750,
     tier: 'mythic',
     shape: 'origami',
     body: '#f7f0e3',
@@ -465,7 +499,7 @@ const RAW_DRAGON_SKINS: readonly DragonSkin[] = [
     id: 'prismatic_celestial',
     name: 'Prismatic Sovereign',
     unlockLight: 1500,
-    shopPrice: 2600,
+    shopPrice: 6500,
     tier: 'mythic',
     shape: 'prismatic',
     body: '#f5f0ff',
@@ -495,8 +529,20 @@ export const MAGNET_DURATION_TICKS = 380; // ~6.3s at 60Hz
 export const SAFE_DURATION_TICKS = 96; // ~1.6s at 60Hz
 export const REVIVE_SAFE_TICKS = 132; // ~2.2s invulnerability shield after revive
 export const REVIVE_CLEAR_RADIUS = 220; // Clear storm clouds within 220 logical px on revive
-export const COMBO_LENGTH = 3;
-export const STARS_PER_TAIL_SEGMENT = 10;
+export const COMBO_LENGTH = 5;
+export const STARS_PER_TAIL_SEGMENT = 10; // Min Light per tail segment (5 orb pts + 5 Harmony bonus pts)
+export const ASCENT_CHARGE_TARGET = 6;
+export const ASCENT_DURATION_TICKS = 420; // ~7s golden 2x aura
+export const TAIL_BURST_MIN_TAIL = 4;
+export const TAIL_BURST_COOLDOWN_TICKS = 480; // ~8s recharge
+export const TAIL_BURST_SPEED_THRESHOLD = 2.45;
+export const WAVE_POINT_STEP = 100;
+export const WAVE_WARNING_TICKS = 90; // ~1.5s calm telegraph
+export const WAVE_BASE_DURATION_TICKS = 720; // ~12s Wave 1
+export const WAVE_DURATION_STEP_TICKS = 45; // +0.75s per wave up to 15s
+export const WAVE_MAX_DURATION_TICKS = 900; // ~15s cap
+export const WAVE_BREATHER_TICKS = 210; // ~3.5s calm exhale after wave
+export const WAVE_SHIMMER_TICKS = 120; // ~2s golden clear shimmer
 
 export interface ScoreMilestone {
   score: number;
@@ -524,6 +570,10 @@ export interface StarOrb {
   pulled: boolean;
   /** True for luminous White/Cloud orbs spawned during Featherlight Sky Trial */
   isCloud?: boolean;
+  /** True for opalescent Rainbow Wild Orbs that match any active combo color */
+  isWild?: boolean;
+  /** True for harmless translucent Firefly Mirage decoy echo orbs */
+  isDecoy?: boolean;
 }
 
 export interface LanternPickup {
@@ -554,6 +604,8 @@ export interface StormCloud {
   warned: boolean;
   /** Prevents counting the same Oni mask as multiple near-misses */
   nearMissed?: boolean;
+  /** Prevents counting the same Oni mask as multiple Classic graze bonuses */
+  grazed?: boolean;
   /** Per-Oni locked sweep oscillation so tier crossings mid-flight never jitter */
   sweepFreq?: number;
   sweepAmp?: number;
@@ -561,6 +613,90 @@ export interface StormCloud {
   aimLocked?: boolean;
   /** Optional visual dragon design/palette (purely cosmetic, preserves hitbox & speed) */
   style?: OniStyleId;
+  /** Direction sign for mythical creatures with swooping/leaping arcs */
+  dir?: 1 | -1;
+  /** Remaining hover telegraph ticks (Mirror Crane) */
+  hoverTicks?: number;
+  /** True once Mirror Crane finishes hovering and begins its straight dart */
+  darted?: boolean;
+  /** Initial spawn x position used to compute smooth arc progress */
+  spawnX?: number;
+  /** Elapsed simulation ticks since spawn */
+  age?: number;
+}
+
+export type EnemyPortraitId =
+  | 'scout'
+  | 'enraged'
+  | 'swift'
+  | 'crow'
+  | 'moth'
+  | 'carp'
+  | 'crane'
+  | 'kirin';
+
+export interface CloudRing {
+  id: number;
+  x: number;
+  y: number;
+  baseY: number;
+  rx: number;
+  ry: number;
+  phase: number;
+  isGolden: boolean;
+  passed: boolean;
+}
+
+export interface SkyComet {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  caught: boolean;
+}
+
+export type IncidentId =
+  | 'meteor_cascade'
+  | 'triple_ring_arch'
+  | 'jade_tide'
+  | 'pearl_shrine'
+  | 'mirror_color_flip'
+  | 'lantern_release'
+  | 'sakura_squall'
+  | 'sunshower_prism'
+  | 'low_gravity'
+  | 'calm_eye'
+  | 'crosswind_gust'
+  | 'tailwind_rush'
+  | 'twin_comets'
+  | 'firefly_mirage'
+  | 'cinder_flock'
+  | 'thunderhead_blackout'
+  | 'tribe_parade'
+  | 'eclipse_warning'
+  | 'koi_fountain'
+  | 'mirror_crane_duel';
+
+export type IncidentPhase = 'telegraph' | 'active' | 'fade';
+
+export interface ActiveIncidentState {
+  id: IncidentId;
+  label: string;
+  phase: IncidentPhase;
+  phaseTicksLeft: number;
+  elapsedTicks: number;
+  totalTicks: number;
+  /** Direction sign for wind gust (1 = down, -1 = up) or other signed effects */
+  dir?: 1 | -1;
+  /** Locked orb color for Mirror Color Flip / Sakura Squall / Pearl Shrine */
+  lockedColor?: OrbColor;
+  /** Locked tribe style for Tribe Parade */
+  lockedStyle?: OniStyleId;
+  /** Deterministic visual seed */
+  seed: number;
+  /** Counter for spawned sub-waves (lanterns, wild orbs, carp, etc.) */
+  spawnedCount: number;
 }
 
 export interface TierToastState {
@@ -621,10 +757,42 @@ export interface SimState {
   taskToast: TaskToastState | null;
   tierToast: TierToastState | null;
   tier150Announced: boolean;
+  // In-flight bonus depth systems
+  rings: CloudRing[];
+  nextRingTicks: number;
+  ringStreak: number;
+  comet: SkyComet | null;
+  nextCometTicks: number;
+  ascentCharge: number;
+  ascentTicks: number;
+  tailBurstCooldownTicks: number;
+  // Bounded counters for end-of-run integrity & snapshot parity
+  ringsPassed: number;
+  goldenGatesPassed: number;
+  cometsCaught: number;
+  grazes: number;
+  tailBursts: number;
+  ascentCount: number;
+  // 100-point timed survival waves (Classic Oni / Zen Bonus Ring Flurry)
+  wavePhase: WavePhase;
+  waveNumber: number;
+  waveTimerTicks: number;
+  nextWaveMilestone: number;
+  waveShimmerTicks: number;
+  wavesCleared: number;
+  // Random sky incidents (60–85s cooldown, 4 Light tiers unlocking all 20 at 1,000 Light)
+  activeIncident: ActiveIncidentState | null;
+  nextIncidentTicks: number;
+  recentIncidents: IncidentId[];
+  incidentCount: number;
+  incidentBonusScore: number;
+  incidentBonusOrbs: number;
+  extraComet: SkyComet | null;
+  extraLanterns: LanternPickup[];
 }
 
 export type GameEvent =
-  | { type: 'star'; x: number; y: number; col: string; comboStep: number; pitchIndex: number; points?: number; isCloud?: boolean }
+  | { type: 'star'; x: number; y: number; col: string; comboStep: number; pitchIndex: number; points?: number; isCloud?: boolean; isWild?: boolean }
   | { type: 'combo'; x: number; y: number; col: OrbColor; bonus: number }
   | { type: 'tail_grow'; x: number; y: number; col: string; tailLength: number }
   | { type: 'lantern'; x: number; y: number; col: OrbColor; bonus: number }
@@ -639,7 +807,16 @@ export type GameEvent =
   | { type: 'task_reset'; id: TaskId }
   | { type: 'task_expire'; id: TaskId }
   | { type: 'near_miss'; x: number; y: number; count: number; target: number }
-  | { type: 'shield_block'; x: number; y: number; shieldsLeft: number };
+  | { type: 'shield_block'; x: number; y: number; shieldsLeft: number }
+  | { type: 'ring_pass'; x: number; y: number; bonus: number; isGolden: boolean; streak: number; bonusOrbs: number }
+  | { type: 'comet_catch'; x: number; y: number; bonus: number; bonusOrbs: number }
+  | { type: 'graze'; x: number; y: number; bonus: number }
+  | { type: 'ascent_start'; x: number; y: number }
+  | { type: 'tail_burst'; x: number; y: number; bonus: number; clearedOniX?: number; clearedOniY?: number }
+  | { type: 'wave_start'; wave: number; milestone: number; isZen: boolean; durationTicks: number }
+  | { type: 'wave_clear'; wave: number; bonus: number; isZen: boolean }
+  | { type: 'incident_start'; id: IncidentId; label: string }
+  | { type: 'incident_end'; id: IncidentId };
 
 export interface RunSnapshot {
   score: number;

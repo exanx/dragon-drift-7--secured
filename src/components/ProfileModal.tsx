@@ -675,7 +675,7 @@ export function ProfileModal({
                   <div className="text-[11px] font-bold text-[#fff6e5] mb-1">How to Play</div>
                   <ul className="space-y-1 text-[#ffe6bc]/80">
                     <li>Hold or press Space to climb; release to drift downward.</li>
-                    <li>Match 3 same-color orbs for Harmony bonuses and catch Sky Pearls to heal.</li>
+                    <li>Match 5 same-color orbs in a row for Harmony bonuses and tail growth; catch Sky Pearls to heal.</li>
                     <li>Every 50 lights collected unlocks an optional perk—play it or ignore it.</li>
                     <li>Dodge storm clouds in Classic, or unwind endlessly in Zen Flight.</li>
                   </ul>

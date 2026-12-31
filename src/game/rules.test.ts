@@ -7,16 +7,23 @@ import {
   computePlayfieldOriginX,
   computeTitleDragonY,
   computeViewportLayout,
+  getClassicWaveTier,
+  getClassicWaveTuning,
+  getUnlockedMythicalEnemies,
+  getUnlockedOniStyles,
   createInitialState,
   createRunSnapshot,
   getDifficultyParams,
   getMilestoneForScore,
   getNewlyUnlockedSkin,
+  getWaveClearBonus,
+  getWaveDurationTicks,
   isSkinUnlocked,
   reviveSimulation,
   sampleTrail,
   stepSimulation,
 } from './rules';
+import { validateRunIntegrity } from './integrity';
 import {
   clearPendingBestSync,
   loadPendingBestSyncs,
@@ -65,28 +72,34 @@ test('game survives opening seconds with zero player input', () => {
   assert.equal(s.lives, MAX_LIVES);
 });
 
-test('star pickup increments score, triggers 3-match Harmony bonus, and grows tail at 10 stars', () => {
+test('star pickup requires 5 same-color orbs in a row for Harmony bonus and tail growth', () => {
   const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 7 });
   s.stars = [];
   const dx = computeDragonX(360);
 
-  // Collect 3 matching amber stars -> 3 base + 5 harmony = 8 score
-  for (let i = 0; i < 3; i++) {
-    s.stars.push({ id: i + 1, x: dx, y: s.y, col: '#ffb347', phase: 0, pulled: false });
-    stepSimulation(s, false, 360, () => 0.5);
-  }
-  assert.equal(s.score, 8);
-  assert.equal(s.comboCount, 1);
-  assert.equal(s.combo.length, 0);
-
-  // Collect 7 more alternating stars -> total 10 stars grows 1 tail segment
-  for (let i = 0; i < 7; i++) {
+  // Collect 10 alternating orbs -> never builds a 5-orb streak, so tail stays 0
+  for (let i = 0; i < 10; i++) {
     const col = i % 2 === 0 ? '#ff6f91' : '#6ee7d8';
-    s.stars.push({ id: 10 + i, x: dx, y: s.y, col, phase: 0, pulled: false });
+    s.stars.push({ id: 1 + i, x: dx, y: s.y, col, phase: 0, pulled: false });
     stepSimulation(s, false, 360, () => 0.5);
   }
   assert.equal(s.totalStars, 10);
+  assert.equal(s.comboCount, 0);
+  assert.equal(s.tailSegments.length, 0);
+  assert.equal(s.combo.length, 1);
+  assert.equal(s.gotForTail, 1);
+
+  // Collect 5 matching amber orbs -> resets streak on first, completes 5-match Harmony + 1 tail segment
+  const beforeScore = s.score;
+  for (let i = 0; i < 5; i++) {
+    s.stars.push({ id: 20 + i, x: dx, y: s.y, col: '#ffb347', phase: 0, pulled: false });
+    stepSimulation(s, false, 360, () => 0.5);
+  }
+  assert.equal(s.score, beforeScore + 5 + 5);
+  assert.equal(s.comboCount, 1);
   assert.equal(s.tailSegments.length, 1);
+  assert.equal(s.tailSegments[0], '#ffb347');
+  assert.equal(s.combo.length, 0);
   assert.equal(s.gotForTail, 0);
 });
 
@@ -276,7 +289,7 @@ test('milestone difficulty strictly scales speed and cloud challenge at 100, 500
   assert.ok(d500.speedFactor > d100.speedFactor, '500 pts should be faster than 100 pts');
   assert.ok(d1000.speedFactor > d500.speedFactor, '1000 pts should be faster than 500 pts');
   assert.ok(d5000.speedFactor > d1000.speedFactor, '5000 pts should be faster than 1000 pts');
-  assert.ok(d9000.speedFactor <= 2.85, 'speedFactor should remain safely capped');
+  assert.ok(d9000.speedFactor <= 2.92, 'speedFactor should remain safely capped');
 
   assert.ok(d500.cloudBaseDelay < d100.cloudBaseDelay, 'cloud spawn cadence should quicken at 500 pts');
   assert.ok(d1000.cloudBaseDelay < d500.cloudBaseDelay, 'cloud spawn cadence should quicken at 1000 pts');
@@ -724,7 +737,7 @@ test('all 8 dark enemy dragon styles spawn across Classic runs and forward match
 
   const seenStyles = new Set<string>();
   const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 42 });
-  s.score = 350;
+  s.score = 450;
   let rState = 0x12345678;
   const rng = () => {
     rState = (rState * 1664525 + 1013904223) >>> 0;
@@ -785,4 +798,641 @@ test('computeTitleDragonY preserves portrait baseline and centers landscape drag
       `landscape title dragon ratio ${yRatio.toFixed(3)} drifted outside open sky band`
     );
   }
+});
+
+test('Jade Cloud Rings reward streaks and open a Golden Gate worth double plus orbs on the 3rd ring', () => {
+  const s = createInitialState({ mode: 'zen', bestScore: 0, seed: 11 });
+  s.stars = [];
+  const dx = computeDragonX(CANONICAL_PLAY_WIDTH);
+
+  // Thread 2 normal Jade Cloud Rings -> +4 each
+  for (let i = 0; i < 2; i++) {
+    s.rings.push({
+      id: 100 + i,
+      x: dx + 1,
+      y: s.y,
+      baseY: s.y,
+      rx: 18,
+      ry: 54,
+      phase: 0,
+      isGolden: false,
+      passed: false,
+    });
+    const { events } = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+    assert.equal(events.some((e) => e.type === 'ring_pass' && !e.isGolden && e.bonus === 4), true);
+  }
+  assert.equal(s.ringStreak, 2);
+  assert.equal(s.ringsPassed, 2);
+
+  // Next spawned ring should automatically be a Golden Gate!
+  s.rings = [];
+  s.nextRingTicks = 1;
+  stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(s.rings.length, 1);
+  assert.equal(s.rings[0].isGolden, true);
+  assert.equal(s.rings[0].rx, 13);
+  assert.equal(s.rings[0].ry, 41);
+  const fresh = createInitialState({ mode: 'zen', bestScore: 0, seed: 2 });
+  assert.ok(fresh.nextRingTicks >= 420);
+  assert.ok(fresh.nextCometTicks >= 1560);
+  assert.ok(fresh.nextLanternTicks >= 780);
+
+  // Thread the Golden Gate -> +8 Light and +2 bonus Spirit Orbs
+  s.rings[0].x = dx + 1;
+  s.rings[0].baseY = s.y;
+  s.rings[0].y = s.y;
+  const beforeScore = s.score;
+  const beforeOrbs = s.bonusOrbsEarned;
+  const { events } = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(events.some((e) => e.type === 'ring_pass' && e.isGolden && e.bonus === 8), true);
+  assert.equal(s.score, beforeScore + 8);
+  assert.equal(s.bonusOrbsEarned, beforeOrbs + 2);
+  assert.equal(s.goldenGatesPassed, 1);
+  assert.equal(s.ringStreak, 0);
+});
+
+test('Comet catch bursts bonus Light and orbs', () => {
+  const s = createInitialState({ mode: 'zen', bestScore: 0, seed: 13 });
+  s.stars = [];
+  const dx = computeDragonX(CANONICAL_PLAY_WIDTH);
+
+  // Catch a Shooting Star / Comet -> +4 Light + +3 bonus Orbs
+  s.comet = { id: 201, x: dx, y: s.y, vx: -2, vy: 0.5, caught: false };
+  const prevScore = s.score;
+  const prevBonusOrbs = s.bonusOrbsEarned;
+  const { events } = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(events.some((e) => e.type === 'comet_catch' && e.bonus === 4), true);
+  assert.equal(s.score, prevScore + 4);
+  assert.equal(s.bonusOrbsEarned, prevBonusOrbs + 3);
+  assert.equal(s.cometsCaught, 1);
+});
+
+test('Rainbow Wild Orb completes a 5-match Harmony burst and grows tail while Oni Graze is Classic-only', () => {
+  const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 15 });
+  s.stars = [];
+  const dx = computeDragonX(CANONICAL_PLAY_WIDTH);
+  s.combo = ['#ffb347', '#ffb347', '#ffb347', '#ffb347'];
+  s.stars.push({
+    id: 300,
+    x: dx,
+    y: s.y,
+    col: '#6ee7d8',
+    phase: 0,
+    pulled: false,
+    isWild: true,
+  });
+  const { events } = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(events.some((e) => e.type === 'combo' && e.col === '#ffb347'), true);
+  assert.equal(events.some((e) => e.type === 'tail_grow' && e.col === '#ffb347'), true);
+  assert.equal(s.comboCount, 1);
+  assert.equal(s.tailSegments.length, 1);
+
+  // Oni Near-Miss Graze triggers after ~13s (tick >= 780) in Classic only
+  s.tick = 800;
+  s.safeTicks = 0;
+  s.clouds = [
+    {
+      id: 301,
+      x: dx,
+      y: s.y + 42,
+      baseY: s.y + 42,
+      kind: 'mist',
+      phase: 0,
+      speedMul: 1,
+      scale: 1,
+      warned: true,
+    },
+  ];
+  const gRes = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(gRes.events.some((e) => e.type === 'graze' && e.bonus === 3), true);
+  assert.equal(s.grazes, 1);
+});
+
+test('Celestial Ascent activates 2x scoring, Tail Lantern Burst clears nearby Oni, and integrity validates legitimate runs', () => {
+  const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 19 });
+  s.stars = [];
+  s.tick = 2400;
+  s.safeTicks = 0;
+  const dx = computeDragonX(CANONICAL_PLAY_WIDTH);
+
+  // Fill ascent charge with 2 rings + 2 harmony combos (6 total)
+  s.ascentCharge = 5;
+  s.rings.push({
+    id: 400,
+    x: dx + 1,
+    y: s.y,
+    baseY: s.y,
+    rx: 18,
+    ry: 54,
+    phase: 0,
+    isGolden: false,
+    passed: false,
+  });
+  const startAscent = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(startAscent.events.some((e) => e.type === 'ascent_start'), true);
+  assert.ok(s.ascentTicks > 0);
+  assert.equal(s.ascentCount, 1);
+
+  // Collecting an orb during Celestial Ascent scores 2x!
+  s.stars.push({ id: 401, x: dx, y: s.y, col: '#ffb347', phase: 0, pulled: false });
+  const before = s.score;
+  stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(s.score, before + 2);
+
+  // Tail Lantern Burst fires on brisk sweep with 4+ tail segments and clears nearby Oni
+  s.tailSegments = ['#ffb347', '#ff6f91', '#6ee7d8', '#ffb347'];
+  s.peakTail = 4;
+  s.totalStars = 40;
+  s.score = 60;
+  s.tailBurstCooldownTicks = 0;
+  s.vy = -3.0;
+  s.clouds = [
+    {
+      id: 402,
+      x: dx + 110,
+      y: s.y,
+      baseY: s.y,
+      kind: 'mist',
+      phase: 0,
+      speedMul: 1,
+      scale: 1,
+      warned: true,
+    },
+  ];
+  s.stars = [{ id: 403, x: dx, y: s.y, col: '#ffb347', phase: 0, pulled: false }];
+  const burstRes = stepSimulation(s, true, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(burstRes.events.some((e) => e.type === 'tail_burst'), true);
+  assert.equal(s.clouds.length, 0, 'tail burst should clear the closest nearby Oni in Classic');
+  assert.ok(s.tailBurstCooldownTicks > 0);
+
+  // Legitimate run with new features passes integrity check
+  const snap = createRunSnapshot(s, 0, 0);
+  assert.equal(validateRunIntegrity(s, snap).valid, true);
+
+  // Forged score exceeding new event bounds still fails integrity
+  const forged = { ...s, score: s.score + 5000 };
+  assert.equal(validateRunIntegrity(forged).valid, false);
+});
+
+test('100-point survival waves escalate duration and bonus, never stack, clear with shimmer, and give Zen ring flurries', () => {
+  // Duration scales smoothly 12s -> 15s and clear bonus scales +10 -> +20
+  assert.equal(getWaveDurationTicks(1), 720);
+  assert.equal(getWaveDurationTicks(5), 900);
+  assert.equal(getWaveDurationTicks(9), 900);
+  assert.equal(getWaveClearBonus(1), 10);
+  assert.equal(getWaveClearBonus(6), 20);
+  assert.equal(getWaveClearBonus(12), 20);
+
+  // Classic Wave 1 triggers at 100 points, runs warning -> active -> clear + shimmer -> breather -> idle
+  const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 23 });
+  s.stars = [];
+  s.clouds = [];
+  s.safeTicks = 9999; // keep alive throughout test
+  s.score = 100;
+  s.totalStars = 100;
+  s.tick = 3000;
+
+  // Even jumping past 250 does NOT stack a second wave while Wave 1 is active
+  s.score = 260;
+  let waveStarts = 0;
+  let waveClears = 0;
+  const stepOnce = () => {
+    s.safeTicks = 9999;
+    const { events } = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+    if (events.some((e) => e.type === 'wave_start')) waveStarts += 1;
+    if (events.some((e) => e.type === 'wave_clear')) waveClears += 1;
+  };
+
+  stepOnce();
+  assert.equal(waveStarts, 1);
+  assert.equal(s.wavePhase, 'warning');
+  assert.equal(s.waveNumber, 1);
+
+  // Advance through warning (90 ticks) into active
+  for (let i = 0; i < 95; i++) stepOnce();
+  assert.equal(s.wavePhase, 'active');
+  assert.equal(waveStarts, 1, 'waves must not stack while already active');
+
+  // Advance through active (720 ticks) to clear reward + golden shimmer + breather
+  const scoreBeforeClear = s.score;
+  for (let i = 0; i < 720; i++) stepOnce();
+  assert.equal(waveClears, 1);
+  assert.equal(s.wavesCleared, 1);
+  assert.equal(s.wavePhase, 'breather');
+  assert.ok(s.waveShimmerTicks > 0, 'golden shimmer should trigger on wave clear');
+  assert.equal(s.score, scoreBeforeClear + 10);
+
+  // Integrity check accepts cleared wave bonus
+  assert.equal(validateRunIntegrity(s).valid, true);
+
+  // Advance through breather (210 ticks) -> back to idle -> Wave 2 triggers cleanly at next tick
+  for (let i = 0; i < 215; i++) stepOnce();
+  assert.equal(s.waveNumber, 2);
+  assert.equal(waveStarts, 2);
+
+  // Zen mode launches a serene Bonus Ring Flurry with zero Oni enemies
+  const z = createInitialState({ mode: 'zen', bestScore: 0, seed: 29 });
+  z.stars = [];
+  z.score = 100;
+  z.totalStars = 100;
+  z.tick = 3000;
+  const zStart = stepSimulation(z, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(zStart.events.some((e) => e.type === 'wave_start' && e.isZen), true);
+  for (let i = 0; i < 120; i++) {
+    stepSimulation(z, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  }
+  assert.equal(z.wavePhase, 'active');
+  assert.equal(z.clouds.length, 0, 'Zen ring flurry must stay enemy-free');
+  assert.ok(z.rings.length > 0, 'Zen ring flurry should spawn bonus Cloud Rings');
+});
+
+test('active 100-point waves double orb value until the wave ends and pass integrity checks', () => {
+  const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 41 });
+  s.clouds = [];
+  s.safeTicks = 9999;
+  s.tick = 3000;
+  s.score = 100;
+  s.totalStars = 100;
+  s.wavePhase = 'active';
+  s.waveNumber = 1;
+  s.waveTimerTicks = 120;
+
+  // Place a regular orb directly on the dragon position
+  const dragonX = Math.round(CANONICAL_PLAY_WIDTH * 0.24);
+  s.stars = [
+    { id: 501, x: dragonX, y: s.y, col: '#ffb347', phase: 0, pulled: false },
+  ];
+  const scoreBeforeActiveOrb = s.score;
+  const activeStep = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(activeStep.events.some((e) => e.type === 'star'), true);
+  assert.equal(s.score - scoreBeforeActiveOrb, 2, 'orb must be worth 2x while a 100-point wave is active');
+
+  // Verify wave_start emits the 2x Orbs label
+  const startState = createInitialState({ mode: 'classic', bestScore: 0, seed: 43 });
+  startState.stars = [];
+  startState.clouds = [];
+  startState.tick = 3000;
+  startState.score = 100;
+  startState.totalStars = 100;
+  const startEv = stepSimulation(startState, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(startEv.events.some((e) => e.type === 'wave_start'), true);
+
+  // Clear the active wave and verify orbs revert to 1x
+  s.wavePhase = 'idle';
+  s.waveTimerTicks = 0;
+  s.wavesCleared = 1;
+  s.stars = [
+    { id: 502, x: dragonX, y: s.y, col: '#ffb347', phase: 0, pulled: false },
+  ];
+  const scoreBeforeIdleOrb = s.score;
+  const idleStep = stepSimulation(s, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.equal(idleStep.events.some((e) => e.type === 'star'), true);
+  assert.equal(s.score - scoreBeforeIdleOrb, 1, 'orb must revert to 1x once the wave ends');
+
+  assert.equal(validateRunIntegrity(s).valid, true);
+});
+
+test('Classic dragon fairness caps active dragons at 3 below 1000 (even in waves) and steps up to 4 at 1000+', () => {
+  const d600 = getDifficultyParams(600, CANONICAL_PLAY_WIDTH);
+  const d999 = getDifficultyParams(999, CANONICAL_PLAY_WIDTH);
+  const d1000 = getDifficultyParams(1000, CANONICAL_PLAY_WIDTH);
+
+  assert.equal(d600.maxActiveDragons, 3);
+  assert.equal(d999.maxActiveDragons, 3);
+  assert.equal(d1000.maxActiveDragons, 4);
+  assert.ok(d999.minGateGap >= 134, 'below 1000 gate gap must remain generous');
+  assert.equal(d1000.minGateGap, 118, '1000+ gate gap tightens slightly yet stays playable');
+  assert.ok(d1000.cloudMinDelay < d999.cloudMinDelay, '1000+ allows slightly brisker spawn cadence');
+  assert.ok(d1000.speedFactor > d999.speedFactor, '1000+ steps up pace slightly');
+
+  // Even during an active 100-point Classic wave below 1000, active count never exceeds 3
+  const w = createInitialState({ mode: 'classic', bestScore: 0, seed: 31 });
+  w.score = 600;
+  w.wavePhase = 'active';
+  w.waveNumber = 6;
+  w.waveTimerTicks = 600;
+  w.clouds = [
+    { id: 1, x: 180, y: 140, baseY: 140, kind: 'mist', phase: 0, speedMul: 1, scale: 1, warned: true },
+    { id: 2, x: 240, y: 310, baseY: 310, kind: 'mist', phase: 0, speedMul: 1, scale: 1, warned: true },
+  ];
+  w.nextCloudTicks = 1;
+  // Roll a 3-dragon wave while only 1 slot remains -> must downgrade to 1 dragon (total 3)
+  stepSimulation(w, false, CANONICAL_PLAY_WIDTH, () => 0.01);
+  assert.equal(w.clouds.filter((c) => c.x > -40).length, 3);
+
+  // At 3 active dragons, next spawn defers instead of stacking a 4th dragon
+  w.nextCloudTicks = 1;
+  stepSimulation(w, false, CANONICAL_PLAY_WIDTH, () => 0.01);
+  assert.equal(w.clouds.filter((c) => c.x > -40).length, 3);
+  assert.ok(w.nextCloudTicks > 1);
+
+  // At 1000+, a 4th dragon slot is allowed
+  const hi = createInitialState({ mode: 'classic', bestScore: 0, seed: 37 });
+  hi.score = 1050;
+  hi.clouds = [
+    { id: 10, x: 120, y: 140, baseY: 140, kind: 'mist', phase: 0, speedMul: 1, scale: 1, warned: true },
+    { id: 11, x: 210, y: 290, baseY: 290, kind: 'mist', phase: 0, speedMul: 1, scale: 1, warned: true },
+    { id: 12, x: 300, y: 430, baseY: 430, kind: 'mist', phase: 0, speedMul: 1, scale: 1, warned: true },
+  ];
+  hi.nextCloudTicks = 1;
+  stepSimulation(hi, false, CANONICAL_PLAY_WIDTH, () => 0.9);
+  assert.equal(hi.clouds.filter((c) => c.x > -40).length, 4);
+});
+
+test('Classic 100-point waves step up every 200 points and plateau safely at 1,000 points', () => {
+  assert.equal(getClassicWaveTier(100), 0);
+  assert.equal(getClassicWaveTier(199), 0);
+  assert.equal(getClassicWaveTier(200), 1);
+  assert.equal(getClassicWaveTier(400), 2);
+  assert.equal(getClassicWaveTier(600), 3);
+  assert.equal(getClassicWaveTier(800), 4);
+  assert.equal(getClassicWaveTier(1000), 5);
+  assert.equal(getClassicWaveTier(2400), 5);
+
+  const t100 = getClassicWaveTuning(100);
+  const t400 = getClassicWaveTuning(400);
+  const t800 = getClassicWaveTuning(800);
+  const t1000 = getClassicWaveTuning(1000);
+  const t3000 = getClassicWaveTuning(3000);
+
+  assert.ok(t400.speedBoost > t100.speedBoost && t800.speedBoost > t400.speedBoost && t1000.speedBoost > t800.speedBoost);
+  assert.ok(t400.galeBonus > t100.galeBonus && t1000.galeBonus > t400.galeBonus);
+  assert.ok(t400.swiftAimBonus > t100.swiftAimBonus && t1000.swiftAimBonus > t400.swiftAimBonus);
+  assert.ok(t400.delayMul < t100.delayMul && t1000.delayMul < t400.delayMul);
+  assert.ok(t1000.minDelay >= 38, 'wave spawn delay floor stays playable');
+  assert.deepEqual(t3000, t1000, 'wave tuning plateaus cleanly at 1,000 points');
+});
+
+test('Mythical enemies unlock strictly at 500, 750, 1000, 1500, and 2000 Light', () => {
+  assert.deepEqual(getUnlockedMythicalEnemies(0), []);
+  assert.deepEqual(getUnlockedMythicalEnemies(499), []);
+  assert.deepEqual(getUnlockedMythicalEnemies(500), ['crow']);
+  assert.deepEqual(getUnlockedMythicalEnemies(749), ['crow']);
+  assert.deepEqual(getUnlockedMythicalEnemies(750), ['crow', 'moth']);
+  assert.deepEqual(getUnlockedMythicalEnemies(999), ['crow', 'moth']);
+  assert.deepEqual(getUnlockedMythicalEnemies(1000), ['crow', 'moth', 'carp']);
+  assert.deepEqual(getUnlockedMythicalEnemies(1499), ['crow', 'moth', 'carp']);
+  assert.deepEqual(getUnlockedMythicalEnemies(1500), ['crow', 'moth', 'carp', 'crane']);
+  assert.deepEqual(getUnlockedMythicalEnemies(1999), ['crow', 'moth', 'carp', 'crane']);
+  assert.deepEqual(getUnlockedMythicalEnemies(2000), ['crow', 'moth', 'carp', 'crane', 'kirin']);
+  assert.deepEqual(getUnlockedMythicalEnemies(5000), ['crow', 'moth', 'carp', 'crane', 'kirin']);
+
+  // Zen mode stays strictly enemy-free even past 2,000 Light
+  const zen = createInitialState({ mode: 'zen', bestScore: 0, seed: 41 });
+  zen.score = 2600;
+  zen.nextCloudTicks = 1;
+  for (let t = 0; t < 40; t++) {
+    stepSimulation(zen, false, CANONICAL_PLAY_WIDTH, () => 0.05);
+  }
+  assert.equal(zen.clouds.length, 0);
+
+  // Max-1 Eclipse Kirin guard & strict 4-enemy cap at 2,000+ Light
+  const hi = createInitialState({ mode: 'classic', bestScore: 0, seed: 43 });
+  hi.score = 2200;
+  hi.clouds = [
+    {
+      id: 1,
+      x: 520,
+      y: 260,
+      baseY: 260,
+      kind: 'kirin',
+      phase: 0,
+      speedMul: 1.16,
+      scale: 1.06,
+      warned: true,
+      spawnX: CANONICAL_PLAY_WIDTH + 72,
+      age: 0,
+    },
+  ];
+  hi.nextCloudTicks = 1;
+  // rng() = 0.99 picks the last element of pool; with kirin excluded, must pick 'crane' instead of a 2nd kirin
+  let pickStep = 0;
+  const rngSeq = [0.99, 0.01, 0.99, 0.5, 0.5, 0.5, 0.5];
+  stepSimulation(hi, false, CANONICAL_PLAY_WIDTH, () => {
+    const val = rngSeq[pickStep] ?? 0.5;
+    pickStep += 1;
+    return val;
+  });
+  assert.equal(hi.clouds.filter((c) => c.kind === 'kirin').length, 1);
+  assert.ok(hi.clouds.length <= 4);
+});
+
+test('Mythical enemies execute distinct non-homing movement patterns', () => {
+  // 1. Cinder Crow: smooth swooping arc
+  const crowSim = createInitialState({ mode: 'classic', bestScore: 0, seed: 51 });
+  crowSim.score = 600;
+  crowSim.safeTicks = 500;
+  crowSim.nextCloudTicks = 9999;
+  crowSim.clouds = [
+    {
+      id: 1,
+      x: 900,
+      y: 200,
+      baseY: 200,
+      kind: 'crow',
+      phase: 0,
+      speedMul: 1.22,
+      scale: 1,
+      warned: true,
+      dir: 1,
+      spawnX: 900,
+      age: 0,
+    },
+  ];
+  let crowMaxDelta = 0;
+  for (let i = 0; i < 120; i++) {
+    stepSimulation(crowSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+    if (crowSim.clouds[0]) {
+      crowMaxDelta = Math.max(crowMaxDelta, crowSim.clouds[0].y - 200);
+    }
+  }
+  assert.ok(crowMaxDelta > 50, 'Cinder Crow must execute a clear downward swoop arc');
+
+  // 2. Spirit Moth: double-wave flutter above & below baseY
+  const mothSim = createInitialState({ mode: 'classic', bestScore: 0, seed: 52 });
+  mothSim.score = 800;
+  mothSim.safeTicks = 500;
+  mothSim.nextCloudTicks = 9999;
+  mothSim.clouds = [
+    {
+      id: 2,
+      x: 700,
+      y: 260,
+      baseY: 260,
+      kind: 'moth',
+      phase: 0,
+      speedMul: 0.94,
+      scale: 1.02,
+      warned: true,
+      spawnX: 700,
+      age: 0,
+    },
+  ];
+  let mothMinY = Infinity;
+  let mothMaxY = -Infinity;
+  for (let i = 0; i < 160; i++) {
+    stepSimulation(mothSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+    if (mothSim.clouds[0]) {
+      mothMinY = Math.min(mothMinY, mothSim.clouds[0].y);
+      mothMaxY = Math.max(mothMaxY, mothSim.clouds[0].y);
+    }
+  }
+  assert.ok(mothMaxY - mothMinY > 85, 'Spirit Moth must flutter widely across its double wave');
+
+  // 3. Tempest Carp: parabolic upward sky leap
+  const carpSim = createInitialState({ mode: 'classic', bestScore: 0, seed: 53 });
+  carpSim.score = 1100;
+  carpSim.safeTicks = 500;
+  carpSim.nextCloudTicks = 9999;
+  carpSim.clouds = [
+    {
+      id: 3,
+      x: 900,
+      y: WORLD_HEIGHT - 130,
+      baseY: WORLD_HEIGHT - 130,
+      kind: 'carp',
+      phase: 0,
+      speedMul: 1.14,
+      scale: 1.04,
+      warned: true,
+      dir: -1,
+      spawnX: 900,
+      age: 0,
+    },
+  ];
+  let carpMinY = Infinity;
+  for (let i = 0; i < 130; i++) {
+    stepSimulation(carpSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+    if (carpSim.clouds[0]) {
+      carpMinY = Math.min(carpMinY, carpSim.clouds[0].y);
+    }
+  }
+  assert.ok(WORLD_HEIGHT - 130 - carpMinY > 120, 'Tempest Carp must leap high along its parabolic arc');
+
+  // 4. Mirror Crane: hovers with crimson telegraph, locks altitude once, then darts straight without homing
+  const craneSim = createInitialState({ mode: 'classic', bestScore: 0, seed: 54 });
+  craneSim.score = 1600;
+  craneSim.safeTicks = 500;
+  craneSim.nextCloudTicks = 9999;
+  craneSim.y = 180;
+  const triggerX = CANONICAL_PLAY_WIDTH * 0.72 + 2;
+  craneSim.clouds = [
+    {
+      id: 4,
+      x: triggerX,
+      y: 340,
+      baseY: 340,
+      kind: 'crane',
+      phase: 0,
+      speedMul: 1.18,
+      scale: 1.04,
+      warned: false,
+      hoverTicks: 0,
+      darted: false,
+      spawnX: CANONICAL_PLAY_WIDTH + 72,
+      age: 0,
+    },
+  ];
+  const { events: warnEvents } = stepSimulation(craneSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  const crane = craneSim.clouds[0];
+  assert.ok(crane, 'Mirror Crane should remain active');
+  assert.equal(crane.warned, true);
+  assert.equal(crane.aimLocked, true);
+  assert.ok((crane.hoverTicks ?? 0) > 0, 'Mirror Crane must enter hover telegraph');
+  assert.ok(warnEvents.some((e) => e.type === 'cloud_warn'));
+  const hoverX = crane.x;
+  const lockedAlt = crane.baseY;
+  // Move player far away during hover & dart — crane must NEVER re-aim or home
+  craneSim.y = 460;
+  for (let i = 0; i < 34; i++) {
+    stepSimulation(craneSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  }
+  assert.equal(craneSim.clouds[0].x, hoverX, 'Mirror Crane pauses horizontally while hovering');
+  assert.equal(craneSim.clouds[0].darted, true, 'Mirror Crane begins straight dart after hover');
+  assert.equal(craneSim.clouds[0].baseY, lockedAlt, 'Mirror Crane never re-homes altitude during hover');
+  stepSimulation(craneSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+  assert.ok(craneSim.clouds[0].x < hoverX - 5, 'Mirror Crane darts swiftly left after hover');
+  assert.equal(craneSim.clouds[0].y, lockedAlt, 'Mirror Crane darts along a straight locked altitude');
+
+  // 5. Eclipse Kirin: bounding hops strictly above/at baseY
+  const kirinSim = createInitialState({ mode: 'classic', bestScore: 0, seed: 55 });
+  kirinSim.score = 2100;
+  kirinSim.safeTicks = 500;
+  kirinSim.nextCloudTicks = 9999;
+  kirinSim.clouds = [
+    {
+      id: 5,
+      x: 750,
+      y: 340,
+      baseY: 340,
+      kind: 'kirin',
+      phase: 0,
+      speedMul: 1.16,
+      scale: 1.06,
+      warned: true,
+      spawnX: 750,
+      age: 0,
+    },
+  ];
+  let kirinMinY = Infinity;
+  let kirinMaxY = -Infinity;
+  for (let i = 0; i < 120; i++) {
+    stepSimulation(kirinSim, false, CANONICAL_PLAY_WIDTH, () => 0.5);
+    if (kirinSim.clouds[0]) {
+      kirinMinY = Math.min(kirinMinY, kirinSim.clouds[0].y);
+      kirinMaxY = Math.max(kirinMaxY, kirinSim.clouds[0].y);
+    }
+  }
+  assert.ok(kirinMaxY <= 340.001, 'Eclipse Kirin only bounds upward from its stride baseline');
+  assert.ok(340 - kirinMinY > 55, 'Eclipse Kirin leaps cleanly across its crowned stride');
+});
+
+test('Dragon tribes start with 5 core tribes and unlock Bronze, Cobalt, and Rose at 200, 300, and 400 Light', () => {
+  const core5 = ['indigo', 'crimson', 'teal', 'emerald', 'plum'];
+  assert.deepEqual(getUnlockedOniStyles(0), core5);
+  assert.deepEqual(getUnlockedOniStyles(100), core5);
+  assert.deepEqual(getUnlockedOniStyles(199), core5);
+  assert.deepEqual(getUnlockedOniStyles(200), [...core5, 'bronze']);
+  assert.deepEqual(getUnlockedOniStyles(299), [...core5, 'bronze']);
+  assert.deepEqual(getUnlockedOniStyles(300), [...core5, 'bronze', 'cobalt']);
+  assert.deepEqual(getUnlockedOniStyles(399), [...core5, 'bronze', 'cobalt']);
+  assert.deepEqual(getUnlockedOniStyles(400), [...core5, 'bronze', 'cobalt', 'rose']);
+  assert.deepEqual(getUnlockedOniStyles(1000), [...core5, 'bronze', 'cobalt', 'rose']);
+
+  const collectSpawnedStyles = (score: number): Set<string> => {
+    const seen = new Set<string>();
+    const s = createInitialState({ mode: 'classic', bestScore: 0, seed: 77 });
+    s.score = score;
+    let rState = 0x9e3779b9;
+    const rng = () => {
+      rState = (rState * 1664525 + 1013904223) >>> 0;
+      return rState / 0x100000000;
+    };
+    for (let i = 0; i < 300; i++) {
+      s.safeTicks = 120;
+      s.nextCloudTicks = 1;
+      stepSimulation(s, false, CANONICAL_PLAY_WIDTH, rng);
+      for (const c of s.clouds) {
+        if (c.style) seen.add(c.style);
+      }
+      s.clouds.length = 0;
+    }
+    return seen;
+  };
+
+  const early = collectSpawnedStyles(150);
+  assert.equal(early.size, 5);
+  assert.ok(!early.has('bronze') && !early.has('cobalt') && !early.has('rose'));
+
+  const at200 = collectSpawnedStyles(200);
+  assert.equal(at200.size, 6);
+  assert.ok(at200.has('bronze') && !at200.has('cobalt') && !at200.has('rose'));
+
+  const at300 = collectSpawnedStyles(300);
+  assert.equal(at300.size, 7);
+  assert.ok(at300.has('bronze') && at300.has('cobalt') && !at300.has('rose'));
+
+  const at400 = collectSpawnedStyles(400);
+  assert.equal(at400.size, 8);
+  assert.ok(at400.has('bronze') && at400.has('cobalt') && at400.has('rose'));
 });

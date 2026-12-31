@@ -1,6 +1,6 @@
 import { Clock, Shield, Sparkles, Star, Zap } from 'lucide-react';
 import { formatTaskProgress } from '../game/tasks';
-import { HudState, MAX_LIVES, STARS_PER_TAIL_SEGMENT } from '../game/types';
+import { COMBO_LENGTH, HudState, MAX_LIVES } from '../game/types';
 import { ComboOrbIcon, HeartSocket, MuteIcon, PauseIcon } from './DragonEmblem';
 
 interface HudOverlayProps {
@@ -16,7 +16,6 @@ export function HudOverlay({
   onToggleMute,
   onPause,
 }: HudOverlayProps) {
-  const tailProgress = hud.gotForTail / STARS_PER_TAIL_SEGMENT;
   const magnetPct = Math.round(hud.magnetRatio * 100);
   const task = hud.activeTask;
   const isTrial = task?.tier === 'trial';
@@ -99,12 +98,12 @@ export function HudOverlay({
                 </span>
               )}
 
-              {/* Active 3-orb Harmony chain sockets separated by antique-gold hairline */}
+              {/* Active 5-orb same-color Harmony & tail growth sockets separated by antique-gold hairline */}
               <div
-                className="flex items-center gap-1 pl-2.5 border-l border-[#ffd98a]/34"
-                aria-label={`Harmony chain ${hud.combo.length} of 3`}
+                className="flex items-center gap-0.5 pl-2 border-l border-[#ffd98a]/34"
+                aria-label={`Harmony chain ${hud.combo.length} of ${COMBO_LENGTH}`}
               >
-                {[0, 1, 2].map((slot) => (
+                {Array.from({ length: COMBO_LENGTH }, (_, slot) => (
                   <ComboOrbIcon key={slot} color={hud.combo[slot] ?? null} />
                 ))}
               </div>
@@ -206,18 +205,6 @@ export function HudOverlay({
               <span className="mt-0.5 text-[10px] font-medium tabular-nums leading-tight text-[#9ef0e4]/78 hud-text-shadow whitespace-nowrap">
                 Best {hud.bestTail}
               </span>
-              <div className="mt-1 flex items-center gap-1" aria-hidden="true">
-                <div className="silk-well w-14 h-[5px] rounded-full overflow-hidden p-[0.5px]">
-                  <div
-                    className="h-full rounded-full transition-transform duration-150 origin-left"
-                    style={{
-                      background: 'linear-gradient(90deg, #e2a442 0%, #fff0c2 100%)',
-                      transform: `scaleX(${Math.max(0.06, tailProgress)})`,
-                    }}
-                  />
-                </div>
-                <span className="w-1 h-1 rotate-45 bg-[#ffd98a]/85 shrink-0" />
-              </div>
             </div>
 
             <button

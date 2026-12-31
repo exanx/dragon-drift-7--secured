@@ -993,10 +993,19 @@ export class DragonEngine {
         case 'star': {
           this.audio.playStar(ev.pitchIndex, ev.comboStep);
           triggerNativeHaptic('orb', 8);
-          this.renderer.spawnBurst(ev.x, ev.y, ev.col, 9, 2.7);
+          this.renderer.spawnBurst(ev.x, ev.y, ev.col, ev.isWild ? 16 : 9, ev.isWild ? 3.4 : 2.7);
           const pts = ev.points ?? 1;
-          const ptColor = pts >= 2 ? '#ffe27a' : ev.isCloud ? '#eef6ff' : '#fffdf4';
-          this.renderer.spawnFloatingText(ev.x, ev.y - 12, `+${pts}`, ptColor, pts >= 2 ? 17 : 15);
+          const ptColor = ev.isWild ? '#fff2bd' : pts >= 2 ? '#ffe27a' : ev.isCloud ? '#eef6ff' : '#fffdf4';
+          if (ev.isWild) {
+            this.renderer.spawnRing(ev.x, ev.y, '#ffe89c', 52, 2.2);
+          }
+          this.renderer.spawnFloatingText(
+            ev.x,
+            ev.y - 12,
+            ev.isWild ? `Wild +${pts}` : `+${pts}`,
+            ptColor,
+            ev.isWild || pts >= 2 ? 17 : 15
+          );
           break;
         }
         case 'combo':
@@ -1084,6 +1093,115 @@ export class DragonEngine {
           this.renderer.spawnBurst(ev.x, ev.y, '#fff3bf', 26, 4.1);
           this.renderer.spawnFloatingText(ev.x + 12, ev.y - 32, 'Shielded!', '#ffe69a', 19);
           break;
+        case 'ring_pass':
+          this.audio.playRingPass(ev.isGolden);
+          triggerNativeHaptic(ev.isGolden ? 'combo' : 'orb', ev.isGolden ? [14, 16, 20] : 12);
+          if (ev.isGolden) {
+            this.hitstopSec = Math.max(this.hitstopSec, 0.026);
+            this.trauma = Math.min(1, this.trauma + 0.16);
+          }
+          this.renderer.spawnRing(
+            ev.x,
+            ev.y,
+            ev.isGolden ? '#ffd86b' : '#7ef2d9',
+            ev.isGolden ? 96 : 68,
+            ev.isGolden ? 3.2 : 2.4
+          );
+          this.renderer.spawnBurst(
+            ev.x,
+            ev.y,
+            ev.isGolden ? '#ffe58f' : '#8ef5df',
+            ev.isGolden ? 26 : 14,
+            ev.isGolden ? 4 : 2.9
+          );
+          this.renderer.spawnFloatingText(
+            ev.x,
+            ev.y - 28,
+            ev.isGolden ? `Gate x3 +${ev.bonus}` : `Ring +${ev.bonus}`,
+            ev.isGolden ? '#ffe68a' : '#a4f8e6',
+            ev.isGolden ? 21 : 17
+          );
+          break;
+        case 'comet_catch':
+          this.audio.playCometCatch();
+          triggerNativeHaptic('lantern', [12, 16]);
+          this.renderer.spawnRing(ev.x, ev.y, '#fff3bf', 82, 3);
+          this.renderer.spawnBurst(ev.x, ev.y, '#ffe89a', 26, 4.1);
+          this.renderer.spawnFloatingText(
+            ev.x,
+            ev.y - 26,
+            `Comet +${ev.bonus}`,
+            '#fff1b0',
+            19
+          );
+          break;
+        case 'graze':
+          this.audio.playGraze();
+          triggerNativeHaptic('orb', 10);
+          this.renderer.spawnRing(ev.x, ev.y, '#fff4cf', 52, 2.1);
+          this.renderer.spawnFloatingText(ev.x + 14, ev.y - 28, `Graze +${ev.bonus}`, '#fff0be', 16);
+          break;
+        case 'ascent_start':
+          this.audio.playAscentStart();
+          triggerNativeHaptic('combo', [16, 18, 26]);
+          this.trauma = Math.min(1, this.trauma + 0.18);
+          this.renderer.spawnRing(ev.x, ev.y, '#ffe078', 118, 3.8);
+          this.renderer.spawnBurst(ev.x, ev.y, '#ffea9f', 32, 4.5);
+          this.renderer.spawnFloatingText(
+            ev.x + 12,
+            ev.y - 42,
+            'Celestial Ascent · 2x',
+            '#ffe892',
+            21
+          );
+          break;
+        case 'tail_burst':
+          this.audio.playTailBurst();
+          triggerNativeHaptic('combo', [14, 22]);
+          this.hitstopSec = Math.max(this.hitstopSec, 0.028);
+          this.trauma = Math.min(1, this.trauma + 0.2);
+          this.renderer.spawnRing(ev.x - 16, ev.y, '#ffcf6b', 128, 3.4);
+          this.renderer.spawnBurst(ev.x - 12, ev.y, '#ffe08a', 24, 4.1);
+          if (ev.clearedOniX !== undefined && ev.clearedOniY !== undefined) {
+            this.renderer.spawnRing(ev.clearedOniX, ev.clearedOniY, '#ffb4c6', 76, 2.8);
+            this.renderer.spawnBurst(ev.clearedOniX, ev.clearedOniY, '#ffd2dc', 20, 3.8);
+          }
+          this.renderer.spawnFloatingText(
+            ev.x + 10,
+            ev.y - 34,
+            `Tail Burst +${ev.bonus}`,
+            '#ffdf82',
+            19
+          );
+          break;
+        case 'incident_start':
+          this.audio.playWaveStart(true);
+          triggerNativeHaptic('orb', 12);
+          break;
+        case 'incident_end':
+          break;
+        case 'wave_start':
+          this.audio.playWaveStart(ev.isZen);
+          triggerNativeHaptic(ev.isZen ? 'orb' : 'combo', ev.isZen ? 12 : [12, 18, 12]);
+          if (!ev.isZen) {
+            this.trauma = Math.min(1, this.trauma + 0.1);
+          }
+          break;
+        case 'wave_clear': {
+          this.audio.playWaveClear(ev.isZen);
+          triggerNativeHaptic('combo', [14, 18, 22]);
+          const dx = computeDragonX(CANONICAL_PLAY_WIDTH);
+          this.renderer.spawnRing(dx, this.sim.y, '#ffe07d', 124, 3.6);
+          this.renderer.spawnBurst(dx, this.sim.y, '#fff0b3', 32, 4.4);
+          this.renderer.spawnFloatingText(
+            dx + 12,
+            this.sim.y - 38,
+            ev.isZen ? `Flurry Clear +${ev.bonus}` : `Wave ${ev.wave} Clear +${ev.bonus}`,
+            '#ffe892',
+            21
+          );
+          break;
+        }
         case 'milestone': {
           this.audio.playMilestone();
           if (this.sim.mode === 'classic') {
@@ -1243,55 +1361,68 @@ export class DragonEngine {
 
   private emitHud(force = false): void {
     const magBucket = Math.round((this.sim.magnetTicks / MAGNET_DURATION_TICKS) * 20);
-    const key = [
-      this.phase,
-      this.stats.mode,
-      this.sim.score,
-      this.sim.bestScore,
-      this.stats.bestTail,
-      this.sim.tailSegments.length,
-      this.sim.gotForTail,
-      this.sim.lives,
-      this.sim.combo.join(','),
-      this.sim.comboCount,
-      magBucket,
-      this.audio.isMuted() ? 1 : 0,
-      this.stats.skin,
-      this.stats.orbBalance,
-      this.stats.ownedSkins.length,
-      this.newlyUnlockedSkin ?? '',
-      this.sim.reviveUsed ? 1 : 0,
-      this.cosmetics.perks.totalAdStamps,
-      this.cosmetics.perks.dailyChestDate,
-      this.cosmetics.perks.dailyChestCount,
-      this.cosmetics.perks.discount?.dateKey ?? '',
-      this.cosmetics.perks.discount?.category ?? '',
-      this.cosmetics.perks.discount?.itemId ?? '',
-      this.cosmetics.perks.trialCoatId ?? '',
-      this.cosmetics.equipped.trail,
-      this.cosmetics.equipped.charm,
-      this.cosmetics.equipped.orbTheme,
-      this.cosmetics.equipped.skyChoice,
-      this.cosmetics.equipped.chimePack,
-      this.cosmetics.equipped.avatarFrame,
-      this.cosmetics.equipped.rippleStyle,
-      this.sim.activeTask?.id ?? '',
-      this.sim.activeTask?.tier ?? '',
-      this.sim.activeTask?.unit === 'time'
-        ? Math.floor(this.sim.activeTask.progress / 6)
-        : this.sim.activeTask?.progress ?? 0,
-      this.sim.activeTask?.resetFlashTicks ? 1 : 0,
-      this.sim.activeTask ? Math.ceil(this.sim.activeTask.expiresTicks / 60) : 0,
-      this.sim.activeTask?.id === 'high_flyer' && this.sim.y < WORLD_HEIGHT * 0.5 ? 1 : 0,
-      this.sim.activeSparkBuff?.id ?? '',
-      this.sim.activeSparkBuff ? this.sim.activeSparkBuff.endScore - this.sim.score : 0,
-      this.sim.activeTrialMod?.id ?? '',
-      this.sim.activeTrialMod ? this.sim.activeTrialMod.endScore - this.sim.score : 0,
-      Math.ceil(this.sim.slowMoTicks / 12),
-      this.sim.shieldCharges,
-      this.sim.taskToast?.title ?? '',
-      this.sim.tierToast?.label ?? '',
-    ].join('|');
+    const task = this.sim.activeTask;
+    const taskProg = task
+      ? task.unit === 'time'
+        ? Math.floor(task.progress / 6)
+        : task.progress
+      : 0;
+    const taskExp = task ? Math.ceil(task.expiresTicks / 60) : 0;
+    const highFlyer = task?.id === 'high_flyer' && this.sim.y < WORLD_HEIGHT * 0.5 ? 1 : 0;
+    const disc = this.cosmetics.perks.discount;
+    const comboLen = this.sim.combo.length;
+    const comboKey =
+      comboLen === 0
+        ? ''
+        : comboLen === 1
+        ? this.sim.combo[0]
+        : this.sim.combo.join(',');
+    const key =
+      this.phase + '|' +
+      this.stats.mode + '|' +
+      this.sim.score + '|' +
+      this.sim.bestScore + '|' +
+      this.stats.bestTail + '|' +
+      this.sim.tailSegments.length + '|' +
+      this.sim.gotForTail + '|' +
+      this.sim.lives + '|' +
+      comboKey + '|' +
+      this.sim.comboCount + '|' +
+      magBucket + '|' +
+      (this.audio.isMuted() ? 1 : 0) + '|' +
+      this.stats.skin + '|' +
+      this.stats.orbBalance + '|' +
+      this.stats.ownedSkins.length + '|' +
+      (this.newlyUnlockedSkin ?? '') + '|' +
+      (this.sim.reviveUsed ? 1 : 0) + '|' +
+      this.cosmetics.perks.totalAdStamps + '|' +
+      this.cosmetics.perks.dailyChestDate + '|' +
+      this.cosmetics.perks.dailyChestCount + '|' +
+      (disc?.dateKey ?? '') + '|' +
+      (disc?.category ?? '') + '|' +
+      (disc?.itemId ?? '') + '|' +
+      (this.cosmetics.perks.trialCoatId ?? '') + '|' +
+      this.cosmetics.equipped.trail + '|' +
+      this.cosmetics.equipped.charm + '|' +
+      this.cosmetics.equipped.orbTheme + '|' +
+      this.cosmetics.equipped.skyChoice + '|' +
+      this.cosmetics.equipped.chimePack + '|' +
+      this.cosmetics.equipped.avatarFrame + '|' +
+      this.cosmetics.equipped.rippleStyle + '|' +
+      (task?.id ?? '') + '|' +
+      (task?.tier ?? '') + '|' +
+      taskProg + '|' +
+      (task?.resetFlashTicks ? 1 : 0) + '|' +
+      taskExp + '|' +
+      highFlyer + '|' +
+      (this.sim.activeSparkBuff?.id ?? '') + '|' +
+      (this.sim.activeSparkBuff ? this.sim.activeSparkBuff.endScore - this.sim.score : 0) + '|' +
+      (this.sim.activeTrialMod?.id ?? '') + '|' +
+      (this.sim.activeTrialMod ? this.sim.activeTrialMod.endScore - this.sim.score : 0) + '|' +
+      Math.ceil(this.sim.slowMoTicks / 12) + '|' +
+      this.sim.shieldCharges + '|' +
+      (this.sim.taskToast?.title ?? '') + '|' +
+      (this.sim.tierToast?.label ?? '');
 
     if (!force && key === this.lastHudKey) return;
     this.lastHudKey = key;
